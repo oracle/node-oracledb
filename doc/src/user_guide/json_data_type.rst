@@ -541,7 +541,7 @@ the application. Where possible, migrate to the new JSON type to take
 advantage of its ease of use and performance benefits.
 
 Here is an example of code that works with multiple versions, with the
-assumption that older DBs use BLOB storage.
+assumption that older databases use BLOB storage.
 
 Create a table:
 

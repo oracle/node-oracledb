@@ -761,7 +761,7 @@ Connection Methods
     This synchronous method clears the end user security context specified on
     a connection.
 
-    This method only clears the security context reference associated with the
+    This method clears the security context reference associated with the
     connection. It does not modify or clear the original
     :ref:`EndUserSecurityContext <endusersecuritycontextclass>` instance.
 

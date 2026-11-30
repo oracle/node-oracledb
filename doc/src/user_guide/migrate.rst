@@ -4,6 +4,50 @@
 Upgrading to the Latest node-oracledb Releases
 **********************************************
 
+.. _upgradev260v261:
+
+Upgrading from node-oracledb 26.0.0 to 26.1.0
+=============================================
+
+- Review the :ref:`releasenotes` and take advantage of new features.
+
+- To use node-oracledb 26.1.0, you need Node.js 18.12 or later versions.
+  Update your Node.js version, if necessary.
+
+- You can now use Microsoft
+  :ref:`Azure Managed Identity authentication <azuremanagedidentityauth>` with
+  both system-assigned and user-assigned identities to connect to Oracle
+  Database.
+
+- In node-oracledb Thin mode, the ``TOKEN_AUTH`` setting can be configured in
+  a connection string when using :ref:`OCI IAM <iamconnectstring>` and
+  :ref:`Microsoft Azure OAUTH <oauthconnectstring>` token-based authentication.
+
+- With the new asynchronous random access method :meth:`lob.setData()`, you
+  can set string and buffer data on LOB columns. This method does not affect
+  the stream offset of the LOB streams, and so care should be taken when using
+  the updated LOB with stream write and read methods later in the application.
+
+- The new asynchronous random access method :meth:`lob.writeData()` can be
+  used to write string and buffer data on LOB columns starting at the
+  specified offset without truncating the remaining data or changing the
+  stream offset.
+
+- You can now use Oracle AI Database 26ai's
+  :ref:`Encryption-only, zero-configuration TLS (ezTLS) <eztls>` for TCP and
+  TCPS connections with node-oracledb Thin mode. This is an alternative for
+  Oracle Database's :ref:`Native Network Encryption (NNE) <nne>`.
+
+- In node-oracledb Thin mode, an
+  :ref:`end-user security context <endusersecuritycontextcreation>` payload
+  can be created with only the mandatory database-access token for Microsoft
+  Azure On-Behalf-Of (OBO) when using Oracle AI Database 26ai version 23.26.4
+  or later.
+
+- In node-oracledb Thin mode, you can now
+  :ref:`fetch JSON columns <json21fetch>` that were updated using JSON functions
+  such as ``JSON_MERGEPATCH`` or ``JSON_TRANSFORM``.
+
 .. _upgradev70v260:
 
 Upgrading from node-oracledb 7.0 to 26.0.0

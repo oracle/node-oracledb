@@ -1333,7 +1333,7 @@ describe('244.dataTypeJson.js', function() {
 
   describe('244.14 Read JSON data updated in place', function() {
 
-    const table = 'nodb_json_oson_v2';
+    const table = `nodb_json_oson_v2_${testsUtil.generateUniqueSuffix()}`;
 
     before('create table', async function() {
       if (!isRunnable) {
@@ -1491,12 +1491,18 @@ describe('244.dataTypeJson.js', function() {
     const table = 'nodb_json_oson_v3';
 
     before('create table', async function() {
+      if (!isOracle_23_4) {
+        this.skip();
+      }
       await testsUtil.createTable(connection, table,
         `CREATE TABLE ${table} (id NUMBER PRIMARY KEY, content BLOB
           CHECK (content IS JSON FORMAT OSON))`);
     }); // before()
 
     after(async function() {
+      if (!isOracle_23_4) {
+        return;
+      }
       await testsUtil.dropTable(connection, table);
     }); // after()
 

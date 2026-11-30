@@ -35,6 +35,7 @@ const oracledb = require('oracledb');
 const dbConfig = require('./dbconfig.js');
 const sodaUtil = require('./sodaUtil.js');
 const assert   = require('assert');
+const crypto   = require('crypto');
 const os       = require('os');
 
 const testsUtil = exports;
@@ -242,7 +243,14 @@ testsUtil.dropDomain = async function(conn, domainName) {
 
 testsUtil.checkPrerequisites = async function(clientVersion = 1900000000, serverVersion = 1805000000) {
   if (!oracledb.thin && testsUtil.getClientVersion() < clientVersion) return false;
-  const connection = await oracledb.getConnection(dbConfig);
+  let connection;
+  try {
+    connection = await oracledb.getConnection(dbConfig);
+  } catch (err) {
+    // Thin rejects 11g before the server version can be queried.
+    if (err.code === 'NJS-138') return false;
+    throw err;
+  }
   const version = connection.oracleServerVersion;
   await connection.close();
   return (version >= serverVersion);
@@ -337,6 +345,10 @@ testsUtil.generateRandomPassword = function(length = 6) {
     result += choices.charAt(Math.floor(Math.random() * choices.length));
   }
   return result;
+};
+
+testsUtil.generateUniqueSuffix = function() {
+  return crypto.randomBytes(4).toString('hex').toUpperCase();
 };
 
 testsUtil.getDBCompatibleVersion = async function() {

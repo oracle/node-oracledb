@@ -13,7 +13,7 @@ that impact both Thin and Thick modes ('Common'), the changes that
 affect Thin mode (the default runtime behavior of node-oracledb from 6.0.0),
 and the changes that affect the optional :ref:`Thick Mode <enablingthick>`.
 
-node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (TBD 2026)
+node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (30 Nov 2026)
 -----------------------------------------------------------------------------------------------------------
 
 Common Changes
@@ -48,10 +48,6 @@ Common Changes
 Thin Mode Changes
 +++++++++++++++++
 
-#)  Enabled support for hash-based end user security context piggybacks for
-    database servers with :ref:`Oracle Deep Data Security <deepdatasecurity>`
-    to improve connection performance.
-
 #)  Added automatic single-token :ref:`Deep Data Security <deepdatasecurity>`
     contexts for Azure OBO on Oracle AI Database version 23.26.4 or later.
 
@@ -59,14 +55,14 @@ Thin Mode Changes
     :ref:`Encryption-only, zero-configuration TLS (ezTLS) <eztls>` for TCP and
     TCPS connections.
 
+#)  Added support for configuring :ref:`OCI IAM <iamconnectstring>` and
+    :ref:`Azure <oauthconnectstring>` token-based authentication with the
+    ``TOKEN_AUTH`` setting in a connection string.
+
 #)  Fixed OSON decoding in Thin mode for JSON documents updated in place by
     the database, including redirected update values, which previously raised
     an error.
     See `Issue #1796 <https://github.com/oracle/node-oracledb/issues/1796>`__.
-
-#)  Added support for configuring :ref:`OCI IAM <iamconnectstring>` and
-    :ref:`Azure <oauthconnectstring>` token-based authentication with the
-    ``TOKEN_AUTH`` setting in a connection string.
 
 #)  Fixed bug where an :ref:`implicit result set <implicitresults>` with
     JSON, LOB, or VECTOR columns returned only the rows sent in the initial
@@ -91,6 +87,10 @@ Thin Mode Changes
     ``TLS_SERVER_DN_MATCH``, and ``TLS_SERVER_CERT_DN`` take precedence over
     their ``SSL_`` aliases when both parameters are specified in a
     :ref:`connect descriptor <embedtns>`, regardless of their order.
+
+#)  Internal code optimization to improve performance when sending
+    :ref:`Oracle Deep Data Security <deepdatasecurity>` end-user security
+    contexts.
 
 #)  Internal code optimization for improved connection and BFILE handling.
 

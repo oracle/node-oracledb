@@ -1,4 +1,4 @@
-/* Copyright (c) 2019, 2025, Oracle and/or its affiliates. */
+/* Copyright (c) 2019, 2026, Oracle and/or its affiliates. */
 
 /******************************************************************************
  *
@@ -39,11 +39,15 @@ const testsUtil = require('./testsUtil.js');
 describe('200. dbObject1.js', () => {
 
   let conn;
-  const TYPE = 'NODB_TYP_OBJ_1';
-  const TABLE  = 'NODB_TAB_OBJ1';
+  const suffix = testsUtil.generateUniqueSuffix();
+  const TYPE = `NODB_TYP_OBJ_1_${suffix}`;
+  const TABLE  = `NODB_TAB_OBJ1_${suffix}`;
+  const PROC1 = `NODB_GETDATACURSOR1_${suffix}`;
+  const PROC2 = `NODB_GETDATACURSOR2_${suffix}`;
+  const PROC3 = `NODB_GETDATACURSOR3_${suffix}`;
 
   const proc1 =
-    `create or replace procedure nodb_getDataCursor1(p_cur out sys_refcursor) is
+    `create or replace procedure ${PROC1}(p_cur out sys_refcursor) is
       begin
         open p_cur for
           SELECT
@@ -53,7 +57,7 @@ describe('200. dbObject1.js', () => {
       end; `;
 
   const proc2 =
-    `create or replace procedure nodb_getDataCursor2(p_cur out sys_refcursor) is
+    `create or replace procedure ${PROC2}(p_cur out sys_refcursor) is
        begin
          open p_cur for
            SELECT
@@ -63,13 +67,13 @@ describe('200. dbObject1.js', () => {
        end; `;
 
   const proc3 =
-      `create or replace procedure nodb_getDataCursor3(
+      `create or replace procedure ${PROC3}(
           p_cur1 out sys_refcursor,
           p_cur2 out sys_refcursor
        ) is
        begin
-         nodb_getDataCursor1(p_cur1);
-         nodb_getDataCursor2(p_cur2);
+         ${PROC1}(p_cur1);
+         ${PROC2}(p_cur2);
        end;`;
 
   before(async () => {
@@ -444,7 +448,7 @@ describe('200. dbObject1.js', () => {
       await conn.execute(proc3);
 
       const result = await conn.execute(
-        `BEGIN nodb_getDataCursor3(p_cur1 => :p_cur1,
+        `BEGIN ${PROC3}(p_cur1 => :p_cur1,
           p_cur2 => :p_cur2); end;`,
         {
           p_cur1: {type: oracledb.CURSOR, dir: oracledb.BIND_OUT},
@@ -460,9 +464,9 @@ describe('200. dbObject1.js', () => {
       assert.equal(resultSet.length, 3);
       await result.outBinds.p_cur2.close();
 
-      await conn.execute(`DROP PROCEDURE nodb_getDataCursor3`);
-      await conn.execute(`DROP PROCEDURE nodb_getDataCursor2`);
-      await conn.execute(`DROP PROCEDURE nodb_getDataCursor1`);
+      await conn.execute(`DROP PROCEDURE ${PROC3}`);
+      await conn.execute(`DROP PROCEDURE ${PROC2}`);
+      await conn.execute(`DROP PROCEDURE ${PROC1}`);
     }); // 200.1.11
 
     it('200.1.12 insert an object with large string values', async () => {

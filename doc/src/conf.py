@@ -57,8 +57,8 @@ author = 'Oracle'
 # from the other)
 #
 # The short X.Y version.
-version = '26.0'
-release = '26.0.0'
+version = '26.1'
+release = '26.1.0'
 
 # There are two options for replacing |today|: either, you set today to some
 # non-false value, then it is used:

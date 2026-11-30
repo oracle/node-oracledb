@@ -41,7 +41,7 @@ describe('217. aq1.js', function() {
 
   let isRunnable = true;
   let conn;
-  const AQ_USER = 'NODB_SCHEMA_AQTEST1';
+  const AQ_USER = `NODB_SCHEMA_AQTEST1_${testsUtil.generateUniqueSuffix()}`;
   const AQ_USER_PWD = testsUtil.generateRandomPassword();
 
   const rawQueueName = "NODB_RAW_QUEUE";

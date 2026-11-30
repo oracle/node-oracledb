@@ -42,9 +42,10 @@ describe('216. dbObject17.js', () => {
   let conn;
   let dbTimeZoneIsRegionInThinMode = false;
 
-  const TABLE = 'NODB_TAB_SPORTS';
-  const PLAYER_T = 'NODB_TYP_PLAYER_17';
-  const TEAM_T   = 'NODB_TYP_TEAM_17';
+  const suffix = testsUtil.generateUniqueSuffix();
+  const TABLE = `NODB_TAB_SPORTS_${suffix}`;
+  const PLAYER_T = `NODB_TYP_PLAYER_17_${suffix}`;
+  const TEAM_T   = `NODB_TYP_TEAM_17_${suffix}`;
 
   function formatLocalTimestamp(date) {
     const pad = (value, length = 2) => String(value).padStart(length, '0');

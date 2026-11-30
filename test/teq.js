@@ -41,7 +41,7 @@ describe('319. teq.js', function() {
   let conn;
   let isRunnable = false;
 
-  const TEQ_USER     = 'NODB_SCHEMA_TEQTEST';
+  const TEQ_USER     = `NODB_SCHEMA_TEQTEST_${testsUtil.generateUniqueSuffix()}`;
   const TEQ_USER_PWD = testsUtil.generateRandomPassword();
 
   const credential = {

@@ -1,4 +1,4 @@
-/* Copyright (c) 2023, Oracle and/or its affiliates. */
+/* Copyright (c) 2023, 2026, Oracle and/or its affiliates. */
 
 /******************************************************************************
  *
@@ -37,7 +37,17 @@ const dbConfig = require('./dbconfig.js');
 const aqUtil = exports;
 module.exports = aqUtil;
 
+function validateAQUserName(value) {
+  if (typeof value !== 'string' ||
+      !/^[A-Za-z][A-Za-z0-9_$#]*$/.test(value)) {
+    throw new Error('AQ user name must be a simple SQL identifier');
+  }
+  return value;
+}
+
+
 aqUtil.createAQtestUser = async function(AQ_USER, AQ_USER_PWD) {
+  AQ_USER = validateAQUserName(AQ_USER);
 
   const dbaCredential = {
     user: dbConfig.DBA_user,
@@ -72,9 +82,14 @@ aqUtil.createAQtestUser = async function(AQ_USER, AQ_USER_PWD) {
   END;
   `;
 
-  const connAsDBA = await oracledb.getConnection(dbaCredential);
-  await connAsDBA.execute(plsql);
-  await connAsDBA.close();
+  let connAsDBA;
+  try {
+    connAsDBA = await oracledb.getConnection(dbaCredential);
+    await connAsDBA.execute(plsql);
+  } finally {
+    if (connAsDBA)
+      await connAsDBA.close();
+  }
 
 };
 
@@ -86,10 +101,15 @@ aqUtil.dropAQtestUser = async function(AQ_USER) {
     privilege: oracledb.SYSDBA
   };
 
-  const connAsDBA = await oracledb.getConnection(dbaCredential);
-  const sql = `DROP USER ${AQ_USER} CASCADE`;
-  await connAsDBA.execute(sql);
-  await connAsDBA.close();
+  let connAsDBA;
+  try {
+    connAsDBA = await oracledb.getConnection(dbaCredential);
+    const sql = `DROP USER ${AQ_USER} CASCADE`;
+    await connAsDBA.execute(sql);
+  } finally {
+    if (connAsDBA)
+      await connAsDBA.close();
+  }
 
 };
 

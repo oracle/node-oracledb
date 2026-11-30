@@ -42,7 +42,7 @@ describe('283. aq7.js', function() {
   let conn = null;
   let isRunnable = false;
 
-  const AQ_USER      = "NODB_SCHEMA_AQTEST7";
+  const AQ_USER      = `NODB_SCHEMA_AQTEST7_${testsUtil.generateUniqueSuffix()}`;
   const AQ_USER_PWD  =  testsUtil.generateRandomPassword();
 
   const objQueueName = "NODB_ADDR_QUEUE7";

@@ -5227,13 +5227,13 @@ ezTLS for a connection, see
 
 .. _nne:
 
-Native Network Encryption
--------------------------
+Native Network Encryption (NNE)
+-------------------------------
 
 With Oracle Database's `native network encryption <https://www.oracle.com/pls/
 topic/lookup?ctx=dblatest&id=GUID-7F12066A-2BA1-476C-809B-BB95A3F727CF>`__,
 the client and database server negotiate a key using Diffie-Hellman key
-exchange. There is protection against man-in-the-middle attacks.
+exchange. It provides protection against man-in-the-middle attacks.
 
 .. note::
 
@@ -5273,7 +5273,7 @@ other :ref:`Optional Oracle Net Configuration <tnsadmin>`:
     SQLNET.ENCRYPTION_CLIENT = required
     SQLNET.ENCRYPTION_TYPES_CLIENT = (AES256)
 
-The client and server sides can negotiate the protocols used if the
+The client and server can negotiate the protocols used if the
 settings indicate more than one value is accepted.
 
 Note these are example settings only. You must review your security

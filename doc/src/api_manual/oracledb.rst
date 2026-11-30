@@ -3024,7 +3024,7 @@ Oracledb Methods
         :header-rows: 1
         :class: wy-table-responsive
         :align: center
-        :widths: 10 30 10
+        :widths: 10 10 30
         :width: 100%
         :name: _create_pool_endusersecparams_properties
         :summary: The first column displays the property. The second column

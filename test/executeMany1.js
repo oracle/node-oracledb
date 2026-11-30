@@ -221,7 +221,7 @@ describe('163. executeMany1.js', function() {
 
   it('163.6 shows dmlRowCounts', async function() {
 
-    if (conn.oracleServerVersion < 120100020)
+    if (conn.oracleServerVersion < 1201000200)
       return this.skip();
 
     const childTable = "nodb_tab_child_one";

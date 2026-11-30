@@ -281,6 +281,19 @@ Lob Methods
         * - String ``data`` or Buffer ``data``
           - The value of the LOB.
 
+.. method:: lob.getDirFileName()
+
+    .. versionadded:: 6.6
+
+    .. code-block:: javascript
+
+        getDirFileName();
+
+    This synchronous method returns an object containing the directory alias
+    and file name of the LOB object. This method can only be used if the LOB
+    type is BFILE. For all other LOB types, this method returns the
+    ``NJS-156: operation is only supported on BFILE LOBs`` error.
+
 .. method:: lob.setData(data)
 
     .. versionadded:: 26.1.0
@@ -323,19 +336,6 @@ Lob Methods
 
         * - Error ``error``
           - If ``setData()`` succeeds, ``error`` is NULL. If an error occurs, then roll back the transaction before retrying.
-
-.. method:: lob.getDirFileName()
-
-    .. versionadded:: 6.6
-
-    .. code-block:: javascript
-
-        getDirFileName();
-
-    This synchronous method returns an object containing the directory alias
-    and file name of the LOB object. This method can only be used if the LOB
-    type is BFILE. For all other LOB types, this method returns the
-    ``NJS-156: operation is only supported on BFILE LOBs`` error.
 
 .. method:: lob.setDirFileName()
 

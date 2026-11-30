@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, 2022, Oracle and/or its affiliates. */
+/* Copyright (c) 2018, 2026, Oracle and/or its affiliates. */
 
 /******************************************************************************
  *
@@ -69,18 +69,16 @@ const buildInfo = nodbUtil.BINARY_FILE + ' ' + nodeVersion + ' ' + njsGitSha + '
 function buildBinary() {
   console.log('Building binary ' + nodbUtil.BINARY_FILE + ' using Node.js ' + nodeVersion);
   try {
-    fs.mkdir(nodbUtil.STAGING_DIR, function(err) {
-      if (err && !err.message.match(/EEXIST/)) throw (err);
-    });
-    fs.unlink(buildBinaryFile, function(err) {
-      if (err && !err.message.match(/ENOENT/)) throw (err);
-    });
-    fs.unlink(binaryStagingFile, function(err) {
-      if (err && !err.message.match(/ENOENT/)) throw (err);
-    });
-    fs.unlink(binaryStagingInfoFile, function(err) {
-      if (err && !err.message.match(/ENOENT/)) throw (err);
-    });
+    fs.mkdirSync(nodbUtil.STAGING_DIR, { recursive: true });
+    for (const file of [buildBinaryFile, binaryStagingFile,
+      binaryStagingInfoFile]) {
+      try {
+        fs.unlinkSync(file);
+      } catch (err) {
+        if (err.code !== 'ENOENT')
+          throw err;
+      }
+    }
     execSync('node-gyp rebuild');
     fs.renameSync(buildBinaryFile, binaryStagingFile);
     fs.appendFileSync(binaryStagingInfoFile, buildInfo + "\n");

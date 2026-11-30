@@ -819,6 +819,11 @@ describe('320. lobMethods1.js', function() {
     }); // 320.6.2
 
     it('320.6.3 Set unicode data on a temporary CLOB and then stream write', async function() {
+      // Supplementary characters require an AL32UTF8 database character set
+      // in a CLOB.
+      if (await testsUtil.getDBCharSet(conn) !== 'AL32UTF8') {
+        this.skip();
+      }
       const lob = await conn.createLob(oracledb.CLOB);
       const data = 'A😀B';
 

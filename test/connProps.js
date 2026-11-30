@@ -211,8 +211,12 @@ describe('193. connProps.js', function() {
     await conn.close();
   }); // 193.7
 
-  it('193.8 maximum cursors that can be opened on a connection', async () => {
+  it('193.8 maximum cursors that can be opened on a connection', async function() {
     const conn = await oracledb.getConnection(dbConfig);
+    if (conn.oracleServerVersion < 1201000000) {
+      await conn.close();
+      return this.skip();
+    }
     const query = "SELECT value FROM v$parameter WHERE name='open_cursors'";
     const result = await conn.execute(query);
     assert.deepStrictEqual(Number(result.rows[0][0]), conn.maxOpenCursors);

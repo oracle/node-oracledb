@@ -13,6 +13,22 @@
 const assert = require('assert');
 const oracledb = require('oracledb');
 const dbConfig = require('../../dbconfig.js');
+const testsUtil = require('../../testsUtil.js');
+
+// EZTLS requires Oracle AI Database 23.26.4 or later.
+const EZTLS_MIN_DB_VERSION = 2326040000;
+
+async function skipIfUnsupportedServer(testContext) {
+  if (!oracledb.thin) {
+    testContext.skip();
+  }
+
+  const isSupported = await testsUtil.checkPrerequisites(undefined,
+    EZTLS_MIN_DB_VERSION);
+  if (!isSupported) {
+    testContext.skip();
+  }
+}
 
 /*
  * EZTLS integration test configuration
@@ -36,8 +52,8 @@ const dbConfig = require('../../dbconfig.js');
  */
 
 describe('EZTLS public API integration test', function() {
-  before(function() {
-    if (!oracledb.thin) this.skip();
+  before(async function() {
+    await skipIfUnsupportedServer(this);
   });
 
   it('connects and executes SQL with EZTLS enabled', async function() {
@@ -97,7 +113,7 @@ describe('EZTLS sequential TTC operations at SDU 512', function() {
   let connection;
 
   before(async function() {
-    if (!oracledb.thin) this.skip();
+    await skipIfUnsupportedServer(this);
     connection = await oracledb.getConnection({ ...dbConfig, useEzTLS: true, sdu: 512 });
   });
 
@@ -215,7 +231,7 @@ describe('EZTLS TTC pipelining at SDU 512', function() {
   let connection;
 
   before(async function() {
-    if (!oracledb.thin) this.skip();
+    await skipIfUnsupportedServer(this);
     connection = await oracledb.getConnection({
       ...dbConfig,
       useEzTLS: true,
