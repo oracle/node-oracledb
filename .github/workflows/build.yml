@@ -46,7 +46,7 @@ jobs:
 
   build_macos_binaries:
     name: Build binary for macOS ${{ matrix.platform }}
-    runs-on: macos-14 # macOS ARM64
+    runs-on: macos-latest # macOS ARM64
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
