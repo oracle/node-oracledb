@@ -2741,7 +2741,7 @@ Oracledb Methods
             .. versionadded:: 6.0
         * - ``useEzTls``
           - Boolean
-          - Both
+          - Thin
           - .. _createpoolpoolattrsuseztls:
 
             Determines whether encryption-only, zero-configuration TLS (ezTLS) should be used for the connection.
@@ -2749,6 +2749,8 @@ Oracledb Methods
             When set to *true*, node-oracledb requests ezTLS from an Oracle AI Database (version 23.26.4 or later) configured to support it. This provides encrypted communication without requiring client-side certificates or a wallet.
 
             The default is *false*.
+
+            For node-oracledb Thick mode, use an :ref:`Easy Connect string <easyconnect>` or a :ref:`Connect Descriptor string <embedtns>` instead.
 
             See :ref:`eztls` for more information.
 
@@ -3793,7 +3795,7 @@ Oracledb Methods
             .. versionadded:: 26.0.0
         * - ``useEzTls``
           - Boolean
-          - Both
+          - Thin
           - .. _getconnectiondbattrsuseztls:
 
             Determines whether encryption-only, zero-configuration TLS (ezTLS) should be used for the connection.
@@ -3801,6 +3803,8 @@ Oracledb Methods
             When set to *true*, node-oracledb requests ezTLS from an Oracle AI Database (version 23.26.4 or later) configured to support it. This provides encrypted communication without requiring client-side certificates or a wallet.
 
             The default is *false*.
+
+            For node-oracledb Thick mode, use an :ref:`Easy Connect string <easyconnect>` or a :ref:`Connect Descriptor string <embedtns>` instead.
 
             See :ref:`eztls` for more information.
 

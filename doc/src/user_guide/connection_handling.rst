@@ -5097,8 +5097,13 @@ Encryption-only, zero-configuration TLS (ezTLS)
 
 Oracle AI Database encryption-only, zero-configuration TLS known as ezTLS
 provides encrypted communication between node-oracledb and Oracle Database
-without requiring client-side certificates or wallets. ezTLS requires Oracle
-AI Database 26ai version 23.26.4 or later.
+without requiring client-side certificates or wallets.
+
+ezTLS requires Oracle AI Database 26ai version 23.26.4 (or later) or Oracle
+Database 19c version 19.33 (or later). For node-oracledb Thick mode, ezTLS
+must be enabled in the connect string by setting the ``USE_EZ_TLS`` parameter
+to *TRUE*. With Thick mode, ezTLS requires Oracle Client 26ai versions 23.26.4
+and later or Oracle Client 19c versions 19.33 and later.
 
 Traditional certificate-based TLS verifies server identity using certificates.
 ezTLS does not perform certificate-based identity verification. Instead, it
