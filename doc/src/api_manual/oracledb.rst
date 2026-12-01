@@ -2739,7 +2739,7 @@ Oracledb Methods
               The default value was changed from *60.0* seconds to *20.0* seconds.
 
             .. versionadded:: 6.0
-        * - ``useEzTls``
+        * - ``useEzTLS``
           - Boolean
           - Thin
           - .. _createpoolpoolattrsuseztls:
@@ -3793,7 +3793,7 @@ Oracledb Methods
             See :ref:`txnpriority` for more information.
 
             .. versionadded:: 26.0.0
-        * - ``useEzTls``
+        * - ``useEzTLS``
           - Boolean
           - Thin
           - .. _getconnectiondbattrsuseztls:

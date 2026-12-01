@@ -5101,8 +5101,8 @@ without requiring client-side certificates or wallets.
 
 ezTLS requires Oracle AI Database 26ai version 23.26.4 (or later) or Oracle
 Database 19c version 19.33 (or later). For node-oracledb Thick mode, ezTLS
-must be enabled in the connect string by setting the ``USE_EZ_TLS`` parameter
-to *TRUE*. With Thick mode, ezTLS requires Oracle Client 26ai versions 23.26.4
+must be enabled in the connect string by setting the ``EZTLS`` parameter
+to *TRUE* or *ON*. With Thick mode, ezTLS requires Oracle Client 26ai versions 23.26.4
 and later or Oracle Client 19c versions 19.33 and later.
 
 Traditional certificate-based TLS verifies server identity using certificates.
@@ -5134,8 +5134,8 @@ For more information, see `Configuring ezTLS for TCP Connections
 <https://www.oracle.com/pls/topic/lookup?ctx=dblatest&id=GUID-D9AF19C9-BEC3-
 4A64-8BE9-97C28E07E9C7>`__.
 
-To connect using ezTLS with a TCP connection in node-oracledb, set the
-``useEzTls`` parameter to *true* in :func:`oracledb.getConnection()` or
+To connect using ezTLS with a TCP connection in node-oracledb Thin mode, set
+the ``useEzTLS`` parameter to *true* in :func:`oracledb.getConnection()` or
 :func:`oracledb.createPool()`. For example:
 
 .. code-block:: javascript
@@ -5149,16 +5149,16 @@ To connect using ezTLS with a TCP connection in node-oracledb, set the
 
 Note that TCP is the default protocol.
 
-Alternatively, you can connect using ezTLS by setting the ``PROTOCOL``
-parameter to *TCP* and the ``USE_EZ_TLS`` parameter to *TRUE*  in a
-:ref:`Connect Descriptor <embedtns>` as shown below:
+Alternatively, you can connect using ezTLS in Thin and Thick modes by setting
+the ``EZTLS`` parameter to *TRUE* in a :ref:`Connect Descriptor <embedtns>` as
+shown below:
 
 .. code-block:: javascript
 
     const connection = await oracledb.getConnection({
         user: "hr",
         password: mypwd, // mypwd contains the hr schema password
-        connectString: "(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=dbhost.example.com)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=orcl))(SECURITY=(USE_EZ_TLS=TRUE))"
+        connectString: "(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=dbhost.example.com)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=orcl))(SECURITY=(EZTLS=TRUE))"
     });
 
 .. _eztlsconnection:
@@ -5171,10 +5171,10 @@ enabled it, or server verification fails, node-oracledb raises ``NJS-506``,
 indicating a TLS handshake failure.
 
 If ``useEzTLS`` is not set to *true* in :func:`~oracledb.getConnection()` or
-:func:`~oracledb.createPool()`, or if the ``USE_EZ_TLS`` parameter in the
-connect descriptor is not set to *TRUE*, node-oracledb does not request ezTLS,
-even when the database server is configured to support it. If ezTLS is
-required by the database server, the connection attempt fails.
+:func:`~oracledb.createPool()`, or if the ``EZTLS`` parameter in the connect
+descriptor is not set to *TRUE*, node-oracledb does not request ezTLS, even
+when the database server is configured to support it. If ezTLS is required by
+the database server, the connection attempt fails.
 
 .. _eztlstcps:
 
@@ -5197,9 +5197,9 @@ For more information, see `Configuring ezTLS for TCPS Connections
 <https://www.oracle.com/pls/topic/lookup?ctx=dblatest&id=GUID-1FD76F25-15FA-
 4DF7-9AAF-BEF98C1D1F07>`__.
 
-To connect using ezTLS with a TCPS connection in node-oracledb, specify the
-*tcps* protocol in the ``connectString`` property and set the ``useEzTls``
-property to *true* in :func:`oracledb.getConnection()` or
+To connect using ezTLS with a TCPS connection in node-oracledb Thin mode,
+specify the *tcps* protocol in the ``connectString`` property and set the
+``useEzTLS`` property to *true* in :func:`oracledb.getConnection()` or
 :func:`oracledb.createPool()`. For example:
 
 .. code-block:: javascript
@@ -5211,19 +5211,19 @@ property to *true* in :func:`oracledb.getConnection()` or
         useEzTLS: true
     });
 
-If ``useEzTls`` is not set to *true*, node-oracledb does not request ezTLS,
+If ``useEzTLS`` is not set to *true*, node-oracledb does not request ezTLS,
 even when the database server and listener are configured to support it.
 
-Alternatively, you can connect using ezTLS by setting the ``PROTOCOL``
-parameter to *TCPS* and the ``USE_EZ_TLS`` parameter to *TRUE*  in a
-:ref:`Connect Descriptor <embedtns>` as shown below:
+Alternatively, you can connect using ezTLS in Thin and Thick modes by setting
+the ``EZTLS`` parameter to *TRUE*  in a :ref:`Connect Descriptor <embedtns>`
+as shown below:
 
 .. code-block:: javascript
 
     const connection = await oracledb.getConnection({
         user: "hr",
         password: mypwd, // mypwd contains the hr schema password
-        connectString: "(DESCRIPTION=(ADDRESS=(PROTOCOL=TCPS)(HOST=dbhost.example.com)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=orcl))(SECURITY=(USE_EZ_TLS=TRUE))"
+        connectString: "(DESCRIPTION=(ADDRESS=(PROTOCOL=TCPS)(HOST=dbhost.example.com)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=orcl))(SECURITY=(EZTLS=TRUE))"
     });
 
 For details about ezTLS negotiation, server verification, and enabling

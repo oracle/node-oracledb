@@ -531,7 +531,7 @@ are in a ``tnsnames.ora`` file.  All unrecognized parameters are ignored.
       - :ref:`useSNI <getconnectiondbattrsusesni>`
       - Indicates whether the TLS extension, Server Name Indication (SNI), is enabled.
     * - USE_EZ_TLS
-      - :ref:`useEzTls <getconnectiondbattrsuseztls>`
+      - :ref:`useEzTLS <getconnectiondbattrsuseztls>`
       - Determines whether encryption-only, zero-configuration TLS (ezTLS) should be used for the connection.
 
 In node-oracledb Thick mode, the above values only work when connected to
@@ -642,7 +642,7 @@ from node-oracledb Thick mode in the following ways:
   ``sslServerDNMatch``, ``stmtCacheSize``, ``terminal``,
   ``tokenAuthConfigAzure``, ``tokenAuthConfigOci``,
   ``transportConnectTimeout``, ``user``, ``username``, ``useSNI``,
-  ``useEzTls``, ``walletContent``, ``walletLocation``, and ``walletPassword``
+  ``useEzTLS``, ``walletContent``, ``walletLocation``, and ``walletPassword``
   parameters.
 
 - Node-oracledb Thin mode only supports homogeneous pools.
