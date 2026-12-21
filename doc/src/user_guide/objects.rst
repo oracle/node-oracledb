@@ -268,10 +268,6 @@ This prints::
 
     CLOB value
 
-Node-oracledb Thin mode does not support using JavaScript strings or Buffers
-for LOB attributes when a DbObject is passed to PL/SQL as an IN bind and
-returned as an OUT bind.
-
 See `dbobjectWithLob.js <https://github.com/oracle/node-oracledb/tree/main/
 examples/dbobjectWithLob.js>`__ for a runnable example.
 
@@ -956,3 +952,7 @@ Oracle objects with REF references are not supported.
 Where there is no native support, use a PL/SQL wrapper that accepts
 types supported by node-oracledb and converts them to the required
 Oracle Database type.
+
+Node-oracledb Thin mode does not support using JavaScript strings or Buffers
+for LOB attributes when a DbObject is passed to PL/SQL as an IN bind and
+returned as an OUT bind.

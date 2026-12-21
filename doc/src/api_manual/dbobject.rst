@@ -247,15 +247,19 @@ it is to convert that DbObject to and from a JavaScript object.
 
     Creates a copy of the object and returns it.
 
-    In node-oracledb Thin mode, when a database object containing LOB
-    attributes is copied with :meth:`dbObject.copy()`, the result depends on
-    how the attribute values are represented. For Strings and Buffers, values
-    assigned directly to LOB attributes are copied by value. Changing a value
-    in the copied DbObject does not affect the original object. For LOB
-    objects, the copied DbObject has a separate Lob object that refers to the
-    same underlying LOB. Changes to the LOB contents through either Lob object
-    can be read through the other. Reassigning a LOB attribute in one DbObject
-    does not change the corresponding attribute in the other.
+    When a database object containing LOB attributes is copied with
+    :meth:`dbObject.copy()`, the result depends on how the attribute values
+    are represented.
+    Strings and Buffer values assigned directly to LOB attributes are copied
+    value. In this case, changing a value in the copied database object
+    does not affect the original database object. For values passed as
+    :ref:`LOB objects <lobclass>`, the copied database object's LOB attribute
+    refers to the same underlying LOB content. Changes made to the LOB contents
+    through either the original database object or its copied counterpart is
+    visible to both of them. The LOB attribute for both the original and the
+    copied database object will now point to the modified content.
+    However, reassigning a LOB attribute in one database object  does not change
+    corresponding attribute in the other.
 
     .. versionadded:: 6.8
 

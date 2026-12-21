@@ -23,6 +23,13 @@ Common Changes
     :ref:`database object <dbobjectclass>` containing LOBs is fetched.
     See `Issue #1222 <https://github.com/oracle/node-oracledb/issues/1222>`__.
 
+#)  Fixed cursor cleanup when a stream returned by
+    :meth:`connection.queryStream()` or :meth:`resultset.toQueryStream()` is
+    destroyed before initialization completes. Repeated early cancellation
+    could exhaust the database session's open cursor limit.
+    See `Issue #1797 <https://github.com/oracle/node-oracledb/issues/1797>`__.
+    (`Ibrahim Hafez <https://github.com/IbrahimHafez1>`__).
+
 #)  Fixed bug where the Azure token plugin failed to created a
     ``ManagedIdentityCredential`` object when a managed identity client ID is
     configured in the default credential chain.
@@ -35,19 +42,15 @@ Common Changes
     operations using the fallback path, fetch operations now report ``NJS-019``
     when a statement, such as a PL/SQL block, returns no query result set.
 
-#)  Fixed cursor cleanup when a stream returned by
-    :meth:`connection.queryStream()` or :meth:`resultset.toQueryStream()` is
-    destroyed before initialization completes. Repeated early cancellation
-    could exhaust the database session's open cursor limit.
-    See `Issue #1797 <https://github.com/oracle/node-oracledb/issues/1797>`__.
-    Thanks to `Ibrahim Hafez <https://github.com/IbrahimHafez1>`__
-    for reporting this issue and suggesting a fix.
-
 Thin Mode Changes
 +++++++++++++++++
 
 #)  Added support for reading and writing  LOBs in
     :ref:`database object <dbobjectclass>`.
+
+#)  Fixed pooled connections to resolve hostnames again when creating new
+    physical connections, allowing them to use updated DNS addresses.
+    See `Issue #1801 <https://github.com/oracle/node-oracledb/issues/1801>`__.
 
 #)  Fixed connection hangs when socket-level interceptors are loaded by
     preserving socket event listeners owned by other libraries. Failed or
@@ -63,18 +66,14 @@ Thin Mode Changes
 #)  Fixed issue where :meth:`resultset.getRows()` sometimes returns more rows
     than requested when fetching from a REF CURSOR.
 
-#)  Fixed pooled connections to resolve hostnames again when creating new
-    physical connections, allowing them to use updated DNS addresses.
-    See `Issue #1801 <https://github.com/oracle/node-oracledb/issues/1801>`__.
-
 Thick Mode Changes
 ++++++++++++++++++
 
-#)  Fixed issue where :ref:`database object <dbobjectclass>` binds rejected
-    LOB instances used for corresponding database object attributes.
-
 #)  Added support for :ref:`Oracle Deep Data Security <deepdatasecurity>` with
     Oracle Client 26.1 or later and Oracle AI Database 26ai.
+
+#)  Fixed issue where :ref:`database object <dbobjectclass>` binds rejected
+    LOB instances used for corresponding database object attributes.
 
 node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (30 Nov 2026)
 -----------------------------------------------------------------------------------------------------------
