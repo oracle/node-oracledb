@@ -42,6 +42,11 @@ Common Changes
 Thin Mode Changes
 +++++++++++++++++
 
+#)  Fixed connection hangs when socket-level interceptors are loaded by
+    preserving socket event listeners owned by other libraries. Failed or
+    aborted connection attempts release the driver's handshake listeners.
+    See `Issue #1803 <https://github.com/oracle/node-oracledb/issues/1803>`__.
+
 #)  Fixed issue where ``EXPLAIN PLAN`` statement threw error incorrectly
     for SQL statements with bind placeholders.
 
