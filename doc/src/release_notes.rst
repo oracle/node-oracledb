@@ -30,17 +30,12 @@ Common Changes
     See `Issue #1797 <https://github.com/oracle/node-oracledb/issues/1797>`__.
     (`Ibrahim Hafez <https://github.com/IbrahimHafez1>`__).
 
-#)  Fixed bug where the Azure token plugin failed to created a
-    ``ManagedIdentityCredential`` object when a managed identity client ID is
-    configured in the default credential chain.
+#)  Fixed bug where the :ref:`Azure token <extensionazureplugin>` plugin
+    failed to create a ``ManagedIdentityCredential`` object when a managed
+    identity client ID is configured in the default credential chain.
 
 #)  Fixed issue with connection pool accounting when a session callback fails
-    during the  :meth:`pool.getConnection()` call.
-
-#)  Fixed pipeline fetch error handling to close result sets after a fetch
-    failure and avoid reporting ``NJS-106`` in Thin mode. For pipeline
-    operations using the fallback path, fetch operations now report ``NJS-019``
-    when a statement, such as a PL/SQL block, returns no query result set.
+    during the :meth:`pool.getConnection()` call.
 
 Thin Mode Changes
 +++++++++++++++++
@@ -51,11 +46,12 @@ Thin Mode Changes
     each connection, including listener redirects and failover addresses.
     See `Issue #1702 <https://github.com/oracle/node-oracledb/issues/1702>`__.
 
-#)  Added support for reading and writing  LOBs in
+#)  Added support for reading and writing LOBs in
     :ref:`database object <dbobjectclass>`.
 
-#)  Fixed pooled connections to resolve hostnames again when creating new
-    physical connections, allowing them to use updated DNS addresses.
+#)  Fixed :ref:`pooled connections <connpooling>` to resolve hostnames again
+    when creating new physical connections, allowing them to use updated DNS
+    addresses.
     See `Issue #1801 <https://github.com/oracle/node-oracledb/issues/1801>`__.
 
 #)  Fixed connection hangs when socket-level interceptors are loaded by
@@ -63,8 +59,13 @@ Thin Mode Changes
     aborted connection attempts release the driver's handshake listeners.
     See `Issue #1803 <https://github.com/oracle/node-oracledb/issues/1803>`__.
 
+#)  Fixed pipeline fetch error handling to close result sets after a fetch
+    failure and avoid reporting ``NJS-106`` in Thin mode. For pipeline
+    operations using the fallback path, fetch operations now report ``NJS-019``
+    when a statement, such as a PL/SQL block, returns no query result set.
+
 #)  Fixed issue where ``EXPLAIN PLAN`` statement threw error incorrectly
-    for SQL statements with bind placeholders.
+    for SQL statements with :ref:`bind <bind>` placeholders.
 
 #)  Fixed connection setup failure cleanup to avoid redundant finalizer
     cleanup after the connection is disconnected.

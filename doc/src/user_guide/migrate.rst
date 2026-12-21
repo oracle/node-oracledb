@@ -4,6 +4,27 @@
 Upgrading to the Latest node-oracledb Releases
 **********************************************
 
+.. _upgradev261v262:
+
+Upgrading from node-oracledb 26.1.0 to 26.2.0
+=============================================
+
+- Review the :ref:`releasenotes` and take advantage of new features.
+
+- You can now :ref:`fetch LOB content <objectfetch>` when fetching a
+  :ref:`database object <dbobjectclass>` that contains LOBs.
+
+- In node-oracledb Thin mode, you can read and write LOBs in
+  :ref:`database objects <dbobjectclass>`.
+
+- In node-oracledb Thin mode, you can use :ref:`SOCKS5 proxies <socksproxy>`
+  for TCP and TCPS connections, with optional proxy authentication and
+  proxy-side hostname resolution. HTTPS proxy settings take precedence for
+  each connection, including listener redirects and failover addresses.
+
+- In node-oracledb Thick mode, you can now use
+  :ref:`Oracle Deep Data Security <deepdatasecurity>`.
+
 .. _upgradev260v261:
 
 Upgrading from node-oracledb 26.0.0 to 26.1.0
