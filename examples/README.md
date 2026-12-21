@@ -147,6 +147,7 @@ File Name                                                 | Description
 [`sessionfixup.js`](sessionfixup.js)                      | Shows a pooled connection callback to efficiently set session state
 [`sessiontagging1.js`](sessiontagging1.js)                | Simple pooled connection tagging for setting session state
 [`sessiontagging2.js`](sessiontagging2.js)                | More complex example of pooled connection tagging for setting session state
+[`socksProxy.js`](socksProxy.js)                          | Connects through a SOCKS5 proxy with optional proxy authentication (Thin mode)
 [`soda1.js`](soda1.js)                                    | Basic Simple Oracle Document Access (SODA) example
 [`soda2.js`](soda2.js)                                    | Simple Oracle Document Access (SODA) example with SodaDocumentCursor Iterators
 [`soda3.js`](soda3.js)                                    | Simple Oracle Document Access (SODA) example with extended JSON data types

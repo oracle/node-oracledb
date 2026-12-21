@@ -2593,6 +2593,20 @@ Oracledb Methods
             See :ref:`Connection Tagging and Session State <connpooltagging>` for more information.
 
             .. versionadded:: 3.1
+        * - ``socksProxy``
+          - Object
+          - Thin
+          - .. _createpoolpoolattrssocksproxy:
+
+            The SOCKS5 proxy configuration to use for TCP or TCPS connections.
+
+            The properties of the ``socksProxy`` object are detailed in :ref:`createpoolsocksproxyproperties`.
+
+            If both HTTPS proxy and SOCKS5 proxy settings are configured for a connection, the HTTPS proxy takes precedence.
+
+            See :ref:`SOCKS5 Proxy Connections <socksproxy>` for more information.
+
+            .. versionadded:: 26.2.0
         * - ``sodaMetaDataCache``
           - Boolean
           - Thick
@@ -2862,6 +2876,46 @@ Oracledb Methods
           - The application can return a token from an application-specific cache. If there is no cached token, the application must externally acquire one.
         * - *true*
           - The token previously passed to driver is known to be expired, the application should externally acquire a new token.
+
+    **createPool(): socksProxy Object Properties**
+
+    The properties of the ``socksProxy`` object are:
+
+    .. _createpoolsocksproxyproperties:
+
+    .. list-table-with-summary::  createPool(): ``socksProxy`` Object Property Values
+        :header-rows: 1
+        :class: wy-table-responsive
+        :align: center
+        :widths: 20 50 30
+        :name: _create_pool_socksproxy_properties
+        :summary: The first column displays the property. The second column displays the description of the property.
+
+        * - Property
+          - Description
+          - Required or Optional
+        * - ``host``
+          - The hostname or IP address of the SOCKS5 proxy server.
+
+            The hostname is resolved locally.
+          - Required
+        * - ``port``
+          - The port number of the SOCKS5 proxy server.
+
+            This property must be an integer from 1 through 65535.
+
+            The default is *1080*.
+          - Required
+        * - ``username``
+          - The username for SOCKS5 proxy authentication.
+
+            This property must contain between 1 and 255 UTF-8 bytes. It must be specified together with ``password``.
+          - Optional
+        * - ``password``
+          - The password for SOCKS5 proxy authentication.
+
+            This property must contain between 1 and 255 UTF-8 bytes. It must be specified together with ``username``.
+          - Optional proxy password, containing 1 through 255 UTF-8 bytes.
 
     **createPool(): tokenAuthConfigOci Object Properties**
 
@@ -3647,6 +3701,20 @@ Oracledb Methods
             Array values may be of String type (mapping to VARCHAR2 sharding keys), Number (NUMBER), Date (DATE), or Buffer (RAW). Multiple types may be used in the array. Sharding keys TIMESTAMP type are not supported.
 
             .. versionadded:: 4.1
+        * - ``socksProxy``
+          - Object
+          - Thin
+          - .. _getconnectiondbattrssocksproxy:
+
+            The SOCKS5 proxy configuration to use for TCP or TCPS connections.
+
+            The properties of the ``socksProxy`` object are detailed in :ref:`getconnectionsocksproxyproperties`.
+
+            If both HTTPS proxy and SOCKS5 proxy settings are configured for a connection, the HTTPS proxy takes precedence.
+
+            See :ref:`SOCKS5 Proxy Connections <socksproxy>` for more information.
+
+            .. versionadded:: 26.2.0
         * - ``sourceRoute``
           - String
           - Thin
@@ -3908,6 +3976,46 @@ Oracledb Methods
           - The application can return a token from an application-specific cache. If there is no cached token, the application must externally acquire one.
         * - *true*
           - The token previously passed to driver is known to be expired, the application should externally acquire a new token.
+
+    **getConnection(): socksProxy Object Properties**
+
+    The properties of the ``socksProxy`` object are:
+
+    .. _getconnectionsocksproxyproperties:
+
+    .. list-table-with-summary::  getConnection(): ``socksProxy`` Object Property Values
+        :header-rows: 1
+        :class: wy-table-responsive
+        :align: center
+        :widths: 20 50 30
+        :name: _get_connection_socksproxy_properties
+        :summary: The first column displays the property. The second column displays the description of the property.
+
+        * - Property
+          - Description
+          - Required or Optional
+        * - ``host``
+          - The hostname or IP address of the SOCKS5 proxy server.
+
+            The hostname is resolved locally.
+          - Required
+        * - ``port``
+          - The port number of the SOCKS5 proxy server.
+
+            This property must be an integer from 1 through 65535.
+
+            The default is *1080*.
+          - Required
+        * - ``username``
+          - The username for SOCKS5 proxy authentication.
+
+            This property must contain between 1 and 255 UTF-8 bytes. It must be specified together with ``password``.
+          - Optional
+        * - ``password``
+          - The password for SOCKS5 proxy authentication.
+
+            This property must contain between 1 and 255 UTF-8 bytes. It must be specified together with ``username``.
+          - Optional proxy password, containing 1 through 255 UTF-8 bytes.
 
     **getConnection(): tokenAuthConfigOci Object Properties**
 

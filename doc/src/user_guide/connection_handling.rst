@@ -6253,6 +6253,135 @@ parameters available in your :ref:`connection string <easyconnect>`.
 
     SQLNET.USE_HTTPS_PROXY=on
 
+.. _socksproxy:
+
+Connecting Through a SOCKS5 Proxy
+=================================
+
+Socket Secure 5 (`SOCKS5 <https://www.rfc-editor.org/rfc/rfc1928.html>`_)
+is a proxy protocol that allows applications to establish TCP or TCPS
+connections to an Oracle Database through an intermediate proxy server.
+
+.. note::
+
+    In this release, SOCKS5 proxy connections are only supported in
+    node-oracledb Thin mode.
+
+SOCKS5 Proxy support was introduced in Thin mode in node-oracledb 26.2.0.
+
+To connect through a SOCKS5 proxy in node-oracledb Thin mode, set the
+``socksProxy`` property of :meth:`oracledb.getConnection()` or
+:meth:`oracledb.createPool()`. In the ``socksProxy`` object, you can specify
+the proxy host and port and can optionally include proxy authentication
+credentials. See :ref:`createpoolsocksproxyproperties` for information on
+these properties.
+
+The proxy must be able to establish a connection to the database listener.
+The database hostname is resolved by the proxy, while the proxy hostname is
+resolved locally.
+
+For example, the following connection uses a SOCKS5 proxy that requires
+username and password authentication:
+
+.. code-block:: javascript
+
+    const pool = await oracledb.createPool({
+        user: "hr",
+        password: mypwd,
+        connectString: 'mydbmachine.example.com:1521/orclpdb1',
+        socksProxy: {
+            host: 'proxy.example.com',
+            port: 1080,
+            username: "socks_user",
+            password: socks_pwd
+        },
+        poolMin: 0,
+        poolMax: 5
+    });
+    try {
+        const connection = await pool.getConnection();
+        try {
+            await connection.execute('SELECT 1 FROM DUAL');
+        } finally {
+            await connection.close();
+        }
+    } finally {
+        await pool.close(0);
+    }
+
+When the proxy requires authentiation, specify both the ``username`` and
+``password`` properties in the ``socksProxy`` object as shown in the example
+above. If the authentication fails, node-oracledb does not retry without
+proxy credentials. Note that proxy authentication is independent of database
+authentication.
+
+SOCKS5 username/password authentication transmits credentials without encryption.
+For secure proxy connectivity, applications can use an SSH dynamic port
+forwarding tunnel as a local SOCKS5 proxy. SSH provides authentication and
+encryption between the SSH client and server without requiring SOCKS5 credentials.
+
+The SOCKS5 proxy is used when node-oracledb establishes a database connection,
+including new connections created by a pool, listener redirects, and failover
+attempts, unless an HTTPS proxy is selected as described below. Proxy
+negotiation uses the existing connection and transport timeout settings. If
+the proxy connection cannot be established, node-oracledb raises the
+``NJS-504`` error.
+
+To use a proxy without authentication, do not specify the ``username`` and
+``password`` properties in ``socksProxy`` object. For example:
+
+.. code-block:: javascript
+
+    const connection = await oracledb.getConnection({
+        user: "hr",
+        password: mypwd,
+        connectString: 'mydbmachine.example.com:1521/orclpdb1',
+        socksProxy: {
+            host: 'proxy.example.com',
+            port: 1080
+        }
+    });
+    try {
+        const result = await connection.execute('SELECT 1 FROM DUAL');
+        console.log(result.rows);
+    } finally {
+        await connection.close();
+    }
+
+To use TCPS through a SOCKS5 proxy, specify a TCPS connect string, for example
+``tcps://db.internal:1522/myservice``, and configure the wallet or other trust
+settings required by the database. TLS is established through the SOCKS5
+tunnel, and the database certificate is validated using those configured trust
+settings. The SOCKS5 connection itself does not encrypt network traffic or
+proxy credentials. Use TCPS when encryption and database certificate
+validation are required.
+
+SOCKS5 parameters cannot be specified in
+:ref:`Easy Connect strings <easyconnect>` or
+:ref:`Connect Descriptor <embedtns>`. SOCKS4, UDP forwarding, proxy chaining,
+and IPv6 zone identifiers are not supported.
+
+If both SOCKS5 and :ref:`HTTPS proxy <firewallproxy>` settings are configured,
+node-oracledb selects a proxy for each connection attempt, including listener
+redirects and failover addresses. For each attempt, node-oracledb checks these
+settings in the following order and uses the first one that applies:
+
+- ``HTTPS_PROXY`` in the selected address or listener redirect
+- the application's ``httpsProxy`` setting
+- the application's ``socksProxy`` setting
+
+For example, a connection that initially uses SOCKS5 switches to HTTP CONNECT
+when the listener redirects it to an address containing ``HTTPS_PROXY``. If a
+subsequent redirect does not specify an HTTPS proxy, node-oracledb uses the
+application's proxy settings again. The proxies are not chained, and SOCKS5
+credentials are not sent to the HTTPS proxy. Listener redirects cannot specify
+SOCKS5 parameters or override the application's ``socksProxy`` setting.
+
+If the HTTPS proxy connection fails, node-oracledb does not retry through
+SOCKS5 or connect directly to the same address. Normal address failover still
+applies, and node-oracledb selects a proxy again for each subsequent address.
+HTTP CONNECT requires a TCPS destination.
+
 .. _connmultiwallets:
 
 Connecting using Multiple Wallets

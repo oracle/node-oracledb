@@ -45,6 +45,12 @@ Common Changes
 Thin Mode Changes
 +++++++++++++++++
 
+#)  Added :ref:`SOCKS5 proxy connections <socksproxy>` for TCP and TCPS,
+    including optional proxy authentication and proxy-side resolution of
+    database hostnames. HTTPS proxy settings take precedence over SOCKS5 for
+    each connection, including listener redirects and failover addresses.
+    See `Issue #1702 <https://github.com/oracle/node-oracledb/issues/1702>`__.
+
 #)  Added support for reading and writing  LOBs in
     :ref:`database object <dbobjectclass>`.
 
