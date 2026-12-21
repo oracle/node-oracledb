@@ -34,6 +34,7 @@
 const oracledb = require('oracledb');
 const assert   = require('assert');
 const dbConfig = require('./dbconfig.js');
+const testsUtil = require('./testsUtil.js');
 
 describe('13. stream1.js', function() {
 
@@ -379,14 +380,23 @@ describe('13. stream1.js', function() {
 
     it('13.2.4 should work if querystream is destroyed before resultset is opened', async function() {
       const stream = connection.queryStream('SELECT employee_name FROM nodb_stream1');
-      stream.destroy();
-      await new Promise((resolve, reject) => {
+      const events = [];
+      stream.on('open', () => events.push('open'));
+      stream.on('metadata', () => events.push('metadata'));
+      stream.on('data', () => events.push('data'));
+      const closed = new Promise((resolve, reject) => {
         stream.on('error', reject);
-        stream.on('close', resolve);
-        stream.on('data', () => {
-          reject(new Error('Received data'));
+        stream.on('close', () => {
+          events.push('close');
+          resolve();
         });
       });
+      stream.destroy();
+      await closed;
+
+      // Drain the initialization query to detect events emitted after close.
+      await connection.execute('SELECT 1 FROM dual');
+      assert.deepStrictEqual(events, ['close']);
     });
 
     it('13.2.5 should work if querystream is destroyed after end event', async function() {
@@ -551,6 +561,113 @@ describe('13. stream1.js', function() {
       assert.strictEqual(receivedEvent, true);
     });
 
+  });
+
+  describe('13.5 Testing QueryStream initialization cleanup', function() {
+    this.timeout(10000);
+
+    const sql = 'SELECT employee_name FROM nodb_stream1';
+
+    async function destroyBeforeOpen(stream, error) {
+      const events = [];
+      const errors = [];
+      for (const event of ['open', 'metadata', 'data', 'end', 'close']) {
+        stream.on(event, () => events.push(event));
+      }
+      stream.on('error', err => errors.push(err));
+      const closed = new Promise(resolve => stream.once('close', resolve));
+      stream.destroy(error);
+      await closed;
+      await connection.execute('SELECT 1 FROM dual');
+      assert.deepStrictEqual(events, ['close']);
+      assert.strictEqual(errors.length, error ? 1 : 0);
+      if (error) {
+        assert.strictEqual(errors[0], error);
+      }
+    }
+
+    it('13.5.1 should destroy a converted result set before opening', async function() {
+      const result = await connection.execute(sql, [], {resultSet: true});
+      await destroyBeforeOpen(result.resultSet.toQueryStream());
+    });
+
+    it('13.5.2 should finish early destruction when execution fails', async function() {
+      const stream = connection.queryStream(
+        'SELECT no_such_column FROM nodb_stream1');
+      await destroyBeforeOpen(stream);
+    });
+
+    for (const [index, statement] of [sql,
+      'SELECT no_such_column FROM nodb_stream1'].entries()) {
+      it(`13.5.${index + 3} should preserve the early cancellation error with ${index ? 'failed' : 'successful'} initialization`, async function() {
+        const error = new Error('query cancelled');
+        await destroyBeforeOpen(connection.queryStream(statement), error);
+      });
+    }
+
+    it('13.5.5 should finish destruction when no result set is returned', async function() {
+      const stream = connection.queryStream('BEGIN NULL; END;');
+      const errors = [];
+      stream.on('error', err => errors.push(err));
+      await new Promise(resolve => stream.once('close', resolve));
+      assert.strictEqual(errors.length, 1);
+      assert.strictEqual(errors[0].code, 'NJS-019');
+      await connection.execute('SELECT 1 FROM dual');
+    });
+
+    for (const [index, api] of ['queryStream', 'toQueryStream'].entries()) {
+      it(`13.5.${index + 6} should release cursors after repeated early ${api} destruction`, async function() {
+        if (!dbConfig.test.DBA_PRIVILEGE ||
+            (await testsUtil.cmanTdmCheck())) {
+          this.skip();
+        }
+
+        const conn = await oracledb.getConnection(
+          {...dbConfig, stmtCacheSize: 0});
+        let observer;
+        try {
+          observer = await oracledb.getConnection({
+            user: dbConfig.test.DBA_user,
+            password: dbConfig.test.DBA_password,
+            connectString: dbConfig.connectString,
+            privilege: oracledb.SYSDBA
+          });
+          const sid = await testsUtil.getSid(conn);
+          await conn.execute('SELECT 1 FROM dual');
+          const before = await testsUtil.getOpenCursorCount(observer, sid);
+          const streams = [];
+          for (let i = 0; i < 20; i++) {
+            const stream = api === 'queryStream' ? conn.queryStream(sql) :
+              (await conn.execute(sql, [], {resultSet: true}))
+                .resultSet.toQueryStream();
+
+            // Retain streams so garbage collection cannot hide missed cleanup.
+            streams.push(stream);
+            const closed = new Promise((resolve, reject) => {
+              stream.on('error', reject);
+              stream.once('close', resolve);
+            });
+            stream.destroy();
+            await closed;
+
+            // Drain execution and flush any deferred cursor closes.
+            await conn.execute('SELECT 1 FROM dual');
+          }
+          const after = await testsUtil.getOpenCursorCount(observer, sid);
+          assert.ok(streams.every(stream => stream.closed));
+          assert.ok(after <= before,
+            `open cursors increased from ${before} to ${after}`);
+        } finally {
+          try {
+            await conn.close();
+          } finally {
+            if (observer) {
+              await observer.close();
+            }
+          }
+        }
+      });
+    }
   });
 
 });

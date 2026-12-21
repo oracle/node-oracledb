@@ -465,6 +465,14 @@ Overview of node-oracledb functional tests
     13.4 Testing QueryStream other race conditions
       13.4.1 queryStream from toQueryStream should get open event
       13.4.2 queryStream from toQueryStream should get metadata event
+    13.5 Testing QueryStream initialization cleanup
+      13.5.1 should destroy a converted result set before opening
+      13.5.2 should finish early destruction when execution fails
+      13.5.3 should preserve the early cancellation error with successful initialization
+      13.5.4 should preserve the early cancellation error with failed initialization
+      13.5.5 should finish destruction when no result set is returned
+      13.5.6 should release cursors after repeated early queryStream destruction
+      13.5.7 should release cursors after repeated early toQueryStream destruction
 
   14. stream2.js
     14.1 Bind by position and return an array

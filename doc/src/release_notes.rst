@@ -31,6 +31,14 @@ Common Changes
     operations using the fallback path, fetch operations now report ``NJS-019``
     when a statement, such as a PL/SQL block, returns no query result set.
 
+#)  Fixed cursor cleanup when a stream returned by
+    :meth:`connection.queryStream()` or :meth:`resultset.toQueryStream()` is
+    destroyed before initialization completes. Repeated early cancellation
+    could exhaust the database session's open cursor limit.
+    See `Issue #1797 <https://github.com/oracle/node-oracledb/issues/1797>`__.
+    Thanks to `Ibrahim Hafez <https://github.com/IbrahimHafez1>`__
+    for reporting this issue and suggesting a fix.
+
 Thin Mode Changes
 +++++++++++++++++
 
