@@ -187,6 +187,80 @@ describe('12. resultSet1.js', function() {
       );
     });
 
+    it('12.1.10 getRows returns only the requested number of buffered rows', async function() {
+      const conn = await oracledb.getConnection(dbConfig);
+      try {
+        const result = await conn.execute(
+          `SELECT LEVEL FROM dual CONNECT BY LEVEL <= 3`,
+          [],
+          {
+            resultSet: true,
+            prefetchRows: 10,
+            fetchArraySize: 1,
+          },
+        );
+
+        const resultSet = result.resultSet;
+        try {
+          assert.deepStrictEqual(await resultSet.getRows(1), [[1]]);
+          assert.deepStrictEqual(await resultSet.getRows(1), [[2]]);
+          assert.deepStrictEqual(await resultSet.getRows(1), [[3]]);
+          assert.deepStrictEqual(await resultSet.getRows(1), []);
+        } finally {
+          await resultSet.close();
+        }
+      } finally {
+        await conn.close();
+      }
+    });
+
+    it('12.1.11 returns only the requested number of rows from a REF CURSOR', async function() {
+      const conn = await oracledb.getConnection(dbConfig);
+      try {
+        const plsql = `
+      BEGIN
+        OPEN :cursor FOR
+          SELECT TO_CLOB(TO_CHAR(LEVEL)) AS c
+          FROM dual CONNECT BY LEVEL <= 3;
+      END;`;
+
+        const result = await conn.execute(
+          plsql,
+          {
+            cursor: {
+              dir: oracledb.BIND_OUT,
+              type: oracledb.CURSOR,
+            },
+          },
+          {
+            prefetchRows: 10,
+            fetchArraySize: 1,
+          },
+        );
+
+        const resultSet = result.outBinds.cursor;
+        try {
+          for (let i = 1; i <= 3; i++) {
+            const rows = await resultSet.getRows(1);
+            assert.strictEqual(rows.length, 1);
+
+            const lob = rows[0][0];
+            try {
+              assert.strictEqual(await lob.getData(), String(i));
+            } finally {
+              await lob.close();
+            }
+          }
+
+          assert.deepStrictEqual(await resultSet.getRows(1), []);
+        } finally {
+          await resultSet.close();
+        }
+      } finally {
+        await conn.close();
+      }
+    });
+
   }); // 12.1
 
   describe('12.2 Testing fetchArraySize option', function() {

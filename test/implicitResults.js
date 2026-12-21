@@ -495,8 +495,7 @@ describe('192. implicitResults.js', function() {
     }
   }); // 192.6.3
 
-  // Skip for now as it requires a fix
-  it.skip('192.6.4 fetches all CLOB rows from implicit results in Thin mode', async function() {
+  it('192.6.4 fetches all CLOB rows from implicit results in Thin mode', async function() {
     const conn = await oracledb.getConnection(dbConfig);
     try {
       if (!oracledb.thin || conn.oracleServerVersion < 2100000000) {
@@ -522,7 +521,7 @@ describe('192. implicitResults.js', function() {
         }
       };
 
-      for (const prefetchRows of [0, 10]) {
+      for (const prefetchRows of [0, 1, 2, 3, 10]) {
         const result = await conn.execute(plsql, [], { ...options, prefetchRows });
         const resultSet = result.implicitResults[0];
         try {
@@ -616,5 +615,58 @@ describe('192. implicitResults.js', function() {
       await conn.close();
     }
   }); // 192.6.6
+
+  it('192.6.7 fetches CLOB rows across define and fetch round trips', async function() {
+    const conn = await oracledb.getConnection(dbConfig);
+    try {
+      const plsql = `
+        DECLARE
+          c SYS_REFCURSOR;
+        BEGIN
+          OPEN c FOR
+            SELECT JSON_OBJECT('n' VALUE LEVEL RETURNING CLOB) AS j
+            FROM dual CONNECT BY LEVEL <= 5;
+          DBMS_SQL.RETURN_RESULT(c);
+        END;`;
+
+      const result = await conn.execute(plsql, [], {
+        resultSet: true,
+        prefetchRows: 2,
+        fetchArraySize: 3
+      });
+
+      const resultSet = result.implicitResults[0];
+      try {
+        const values = [];
+
+        for (const expectedCount of [3, 2, 0]) {
+          const rows = await resultSet.getRows(3);
+          assert.strictEqual(rows.length, expectedCount);
+
+          for (const row of rows) {
+            const lob = row[0];
+            try {
+              assert.strictEqual(lob.type, oracledb.DB_TYPE_CLOB);
+              values.push(await lob.getData());
+            } finally {
+              await lob.close();
+            }
+          }
+        }
+
+        assert.deepStrictEqual(values, [
+          '{"n":1}',
+          '{"n":2}',
+          '{"n":3}',
+          '{"n":4}',
+          '{"n":5}'
+        ]);
+      } finally {
+        await resultSet.close();
+      }
+    } finally {
+      await conn.close();
+    }
+  }); // 192.6.7
 
 });
