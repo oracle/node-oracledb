@@ -180,7 +180,148 @@ describe('314. dbObject21.js', function() {
         expectedTypes.OBJECTVALUE.typeClass.prototype.attributes);
     }); // 314.1.1
 
-    describe('314.1.2 check scalar timestamp collection element metadata', function() {
+    it('314.1.2 LOB attributes in DbObjects', async function() {
+      if (oracledb.thin) this.skip();
+
+      const sql = `SELECT ${typeName}(
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+        NULL, NULL, TO_CLOB('clob value'), TO_NCLOB('nclob value'),
+        TO_BLOB(UTL_RAW.CAST_TO_RAW('blob value')), NULL) FROM dual`;
+      const result = await connection.execute(sql);
+      const obj = result.rows[0][0];
+      assert.strictEqual(obj.CLOBVALUE.length, 10);
+      assert.strictEqual(obj.NCLOBVALUE.length, 11);
+      assert.strictEqual(obj.BLOBVALUE.length, 10);
+      assert(obj.CLOBVALUE instanceof oracledb.Lob);
+      assert(obj.NCLOBVALUE instanceof oracledb.Lob);
+      assert(obj.BLOBVALUE instanceof oracledb.Lob);
+      assert(obj.CLOBVALUE.chunkSize > 0);
+      assert(obj.CLOBVALUE.pieceSize > 0);
+
+      const pojo = obj.toJSON();
+      assert.strictEqual(await pojo.CLOBVALUE.getData(), 'clob value');
+      assert.strictEqual(await pojo.NCLOBVALUE.getData(), 'nclob value');
+      assert.deepStrictEqual(await pojo.BLOBVALUE.getData(), Buffer.from('blob value'));
+      assert(pojo.CLOBVALUE instanceof oracledb.Lob);
+      assert(pojo.BLOBVALUE instanceof oracledb.Lob);
+    }); // 314.1.2
+
+    it('314.1.3 preserves LOB access after serialization', async function() {
+      if (oracledb.thin) this.skip();
+
+      const result = await connection.execute(`
+        SELECT ${typeName}(
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, TO_CLOB('clob value'), TO_NCLOB('nclob value'),
+          TO_BLOB(UTL_RAW.CAST_TO_RAW('blob value')), NULL) FROM dual`);
+      const obj = result.rows[0][0];
+
+      const first = obj.toJSON();
+      const second = obj.toJSON();
+      assert.strictEqual(await first.CLOBVALUE.getData(),
+        await second.CLOBVALUE.getData());
+      assert.deepStrictEqual(await first.BLOBVALUE.getData(),
+        await second.BLOBVALUE.getData());
+    }); // 314.1.3
+
+    // Skipping for now as empty lob handling in dbobjects needs to be
+    // improved in both the modes
+    it.skip('314.1.4 handles empty and null LOB attributes', async function() {
+      const result = await connection.execute(`
+        SELECT ${typeName}(
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, EMPTY_CLOB(), NULL, EMPTY_BLOB(), NULL) FROM dual`);
+      const obj = result.rows[0][0];
+
+      assert.deepStrictEqual(obj.toJSON(), {
+        NUMBERVALUE: null,
+        NUMBERVALUE2: null,
+        STRINGVALUE: null,
+        FIXEDCHARVALUE: null,
+        NSTRINGVALUE: null,
+        NFIXEDCHARVALUE: null,
+        RAWVALUE: null,
+        INTVALUE: null,
+        SMALLINTVALUE: null,
+        REALVALUE: null,
+        DOUBLEPRECISIONVALUE: null,
+        FLOATVALUE: null,
+        FLOATVALUE2: null,
+        BINARYFLOATVALUE: null,
+        BINARYDOUBLEVALUE: null,
+        DATEVALUE: null,
+        TIMESTAMPVALUE: null,
+        TIMESTAMP0VALUE: null,
+        TIMESTAMP6VALUE: null,
+        TIMESTAMP9VALUE: null,
+        TIMESTAMPTZVALUE: null,
+        TIMESTAMPLTZVALUE: null,
+        CLOBVALUE: null,
+        NCLOBVALUE: null,
+        BLOBVALUE: null,
+        OBJECTVALUE: null
+      });
+      assert.strictEqual(obj.CLOBVALUE.length, 0);
+      assert.strictEqual(obj.BLOBVALUE.length, 0);
+      assert.strictEqual(obj.NCLOBVALUE, null);
+      assert.strictEqual(obj.CLOBVALUE.chunkSize, 0);
+      assert.strictEqual(obj.CLOBVALUE.pieceSize, 0);
+    }); // 314.1.4
+
+    it('314.1.5 preserves LOBs with dbObjectAsPojo', async function() {
+      if (oracledb.thin) this.skip();
+
+      const result = await connection.execute(`
+        SELECT ${typeName}(
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, TO_CLOB('clob value'), TO_NCLOB('nclob value'),
+          TO_BLOB(UTL_RAW.CAST_TO_RAW('blob value')), NULL) FROM dual`, [],
+      {dbObjectAsPojo: true});
+      const obj = result.rows[0][0];
+
+      assert(obj.CLOBVALUE instanceof oracledb.Lob);
+      assert(obj.BLOBVALUE instanceof oracledb.Lob);
+      assert.strictEqual(await obj.CLOBVALUE.getData(), 'clob value');
+    }); // 314.1.5
+
+    it('314.1.6 serializes while another operation is queued', async function() {
+      if (oracledb.thin) this.skip();
+
+      const [objectResult, scalarResult] = await Promise.all([
+        connection.execute(`SELECT ${typeName}(
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, TO_CLOB('clob value'), TO_NCLOB('nclob value'),
+          TO_BLOB(UTL_RAW.CAST_TO_RAW('blob value')), NULL) FROM dual`),
+        connection.execute('SELECT 42 FROM dual')
+      ]);
+      assert.strictEqual(objectResult.rows[0][0].CLOBVALUE.length, 10);
+      assert.strictEqual(scalarResult.rows[0][0], 42);
+    }); // 314.1.6
+
+    it('314.1.7 prefetches LOB metadata after pipeline responses',
+      async function() {
+        if (oracledb.thin ||
+          !(await testsUtil.checkPrerequisites(2303000000, 2303000000)))
+          this.skip();
+        const pipeline = new oracledb.Pipeline();
+        pipeline.addFetchOne(`SELECT ${typeName}(
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+          NULL, NULL, TO_CLOB('clob value'), TO_NCLOB('nclob value'),
+          TO_BLOB(UTL_RAW.CAST_TO_RAW('blob value')), NULL) FROM dual`);
+        pipeline.addFetchOne('SELECT 42 FROM dual');
+        const results = await connection.runPipeline(pipeline);
+
+        assert.strictEqual(results[0].rows[0][0].CLOBVALUE.length, 10);
+        assert.strictEqual(results[1].rows[0][0], 42);
+      }); // 314.1.7
+
+    describe('314.1.8 check scalar timestamp collection element metadata', function() {
       const collectionTypes = [
         {
           name: 'NODB_TS0_VARRAY',
@@ -231,7 +372,7 @@ describe('314. dbObject21.js', function() {
         }
       });
 
-      it('314.1.2.1 checks scalar collection element metadata', async function() {
+      it('314.1.8.1 checks scalar collection element metadata', async function() {
         for (const collectionType of collectionTypes) {
           const dbObjectClass = await connection.getDbObjectClass(
             collectionType.name);
@@ -242,8 +383,8 @@ describe('314. dbObject21.js', function() {
             dbObjectClass.prototype.elementTypeName,
             collectionType.expected.typeName);
         }
-      }); // 314.1.2.1
-    }); // 314.1.2
+      }); // 314.1.8.1
+    }); // 314.1.8
 
   }); // 314.1
 });

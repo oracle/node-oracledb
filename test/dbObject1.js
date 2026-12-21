@@ -545,6 +545,108 @@ describe('200. dbObject1.js', () => {
     }); // 200.2.2
   });
 
+  describe('200.2.3 OUT bind DbObject with LOB attributes', function() {
+    let lobConn;
+    const lobType = `NODB_TYP_OBJ_1_LOB_${suffix}`;
+
+    before(async function() {
+      if (oracledb.thin) this.skip();
+
+      lobConn = await oracledb.getConnection(dbConfig);
+      await lobConn.execute(`CREATE OR REPLACE TYPE ${lobType} AS OBJECT (
+        name VARCHAR2(30), text_value CLOB, binary_value BLOB)`);
+    });
+
+    after(async function() {
+      if (oracledb.thin) return;
+      await lobConn.execute(`DROP TYPE ${lobType}`);
+      await lobConn.close();
+    });
+
+    it('200.2.3.1 serializes LOB attributes in an OUT bind', async () => {
+      const objClass = await lobConn.getDbObjectClass(lobType);
+      const result = await lobConn.execute(`
+        BEGIN
+          :out := ${lobType}(
+            'first',
+            TO_CLOB('CLOB value'),
+            TO_BLOB(UTL_RAW.CAST_TO_RAW('BLOB value')));
+        END;`, {
+        out: {dir: oracledb.BIND_OUT, type: objClass}
+      });
+      const obj = result.outBinds.out;
+      assert.strictEqual(obj.TEXT_VALUE.length, 10);
+      assert.strictEqual(obj.BINARY_VALUE.length, 10);
+      const clobData = await obj.TEXT_VALUE.getData();
+      const blobData = await obj.BINARY_VALUE.getData();
+      assert.strictEqual(obj.NAME, 'first');
+      assert.strictEqual(clobData, 'CLOB value');
+      assert.deepStrictEqual(blobData, Buffer.from('BLOB value'));
+    });
+
+    it('200.2.3.2 returns the fetched LOB length from internal metadata',
+      async () => {
+        const objClass = await lobConn.getDbObjectClass(lobType);
+        const result = await lobConn.execute(`
+          BEGIN
+            :out := ${lobType}(
+              'first',
+              TO_CLOB('CLOB value'),
+              TO_BLOB(UTL_RAW.CAST_TO_RAW('BLOB value')));
+          END;`, {
+          out: {dir: oracledb.BIND_OUT, type: objClass}
+        });
+        const obj = result.outBinds.out;
+        assert.strictEqual(obj.TEXT_VALUE.length, 10);
+        assert.strictEqual(obj.TEXT_VALUE.chunkSize,
+          obj.TEXT_VALUE.pieceSize);
+      });
+
+    it('200.2.3.3 accepts direct JavaScript values for LOB attributes',
+      async function() {
+        const objClass = await lobConn.getDbObjectClass(lobType);
+        const obj = new objClass({
+          NAME: 'first',
+          TEXT_VALUE: 'CLOB value',
+          BINARY_VALUE: Buffer.from('BLOB value')
+        });
+        const result = await lobConn.execute('BEGIN :out := :in; END;', {
+          in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
+          out: {dir: oracledb.BIND_OUT, type: objClass}
+        });
+        const outObj = result.outBinds.out;
+        assert.strictEqual(await outObj.TEXT_VALUE.getData(), 'CLOB value');
+        assert.deepStrictEqual(await outObj.BINARY_VALUE.getData(),
+          Buffer.from('BLOB value'));
+      });
+
+    it.skip('200.2.3.4 binds temporary LOB attributes', async function() {
+      // Implementation pending
+
+      const objClass = await lobConn.getDbObjectClass(lobType);
+      const clob = await lobConn.createLob(oracledb.CLOB);
+      const blob = await lobConn.createLob(oracledb.BLOB);
+      try {
+        await clob.setData('temporary CLOB');
+        await blob.setData(Buffer.from('temporary BLOB'));
+        const obj = new objClass({
+          NAME: 'temporary', TEXT_VALUE: clob, BINARY_VALUE: blob
+        });
+        const result = await lobConn.execute('BEGIN :out := :in; END;', {
+          in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
+          out: {dir: oracledb.BIND_OUT, type: objClass}
+        });
+        const pojo = await result.outBinds.out.serialize();
+        assert.strictEqual(pojo.TEXT_VALUE, 'temporary CLOB');
+        assert.deepStrictEqual(pojo.BINARY_VALUE,
+          Buffer.from('temporary BLOB'));
+      } finally {
+        await clob.close();
+        await blob.close();
+      }
+    });
+  });
+
   describe('200.3 Binary Float property', function() {
     let conn;
     const TYPE_BINARY_FLOAT = 'NODB_TYP_OBJ_BINARY_FLOAT';

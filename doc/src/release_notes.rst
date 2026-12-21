@@ -26,6 +26,11 @@ Common Changes
 #)  Fixed issue with connection pool accounting when a session callback fails
     during the  :meth:`pool.getConnection()` call.
 
+#)  Fixed pipeline fetch error handling to close result sets after a fetch
+    failure and avoid reporting ``NJS-106`` in Thin mode. For pipeline
+    operations using the fallback path, fetch operations now report ``NJS-019``
+    when a statement, such as a PL/SQL block, returns no query result set.
+
 Thin Mode Changes
 +++++++++++++++++
 

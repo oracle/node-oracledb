@@ -748,6 +748,39 @@ describe('324. pipeline.js', function() {
       assert.strictEqual(queryResult.rows.length, 0);
     }); // 324.2.12
 
+    it('324.2.13 DML in a fallback fetch operation follows transaction options', async function() {
+      const observer = await oracledb.getConnection(dbConfig);
+      try {
+        let id = 0;
+        for (const autoCommit of [false, true]) {
+          for (const continueOnError of [false, true]) {
+            id++;
+            const pipeline = new oracledb.Pipeline();
+            pipeline.addFetchOne(
+              `INSERT INTO ${TEST_TAB} (id, address) VALUES (:id, 'pipeline')`,
+              {id}, {autoCommit});
+            if (continueOnError) {
+              const [result] = await conn.runPipeline(pipeline, true);
+              assert.strictEqual(result.error.code, 'NJS-019');
+            } else {
+              await assert.rejects(() => conn.runPipeline(pipeline), /NJS-019/);
+            }
+
+            const sql = `SELECT COUNT(*) FROM ${TEST_TAB} WHERE id = :id`;
+            const ownRows = await conn.execute(sql, {id});
+            assert.strictEqual(ownRows.rows[0][0], 1);
+            const visibleRows = await observer.execute(sql, {id});
+            assert.strictEqual(visibleRows.rows[0][0], autoCommit ? 1 : 0);
+            await conn.rollback();
+            const afterRollback = await observer.execute(sql, {id});
+            assert.strictEqual(afterRollback.rows[0][0], autoCommit ? 1 : 0);
+          }
+        }
+      } finally {
+        await observer.close();
+      }
+    }); // 324.2.13
+
   }); // 324.2
 
 
@@ -2253,6 +2286,31 @@ describe('324. pipeline.js', function() {
         { CHILD_STATUS: 'child-2' }
       ]);
     }); // 324.6.2
+
+    it('324.6.3 fallback fetch operations reject statements without a query result', async function() {
+      for (const sql of ['BEGIN NULL; END;', `BEGIN ${procName}; END;`]) {
+        for (const opType of ['fetchOne', 'fetchMany', 'fetchManyZero', 'fetchAll']) {
+          for (const continueOnError of [false, true]) {
+            const pipeline = new oracledb.Pipeline();
+            if (opType === 'fetchOne')
+              pipeline.addFetchOne(sql);
+            else if (opType === 'fetchAll')
+              pipeline.addFetchAll(sql);
+            else
+              pipeline.addFetchMany(sql, [], {}, opType === 'fetchManyZero' ? 0 : 1);
+            if (continueOnError) {
+              const [result] = await conn.runPipeline(pipeline, true);
+              assert.strictEqual(result.error.code, 'NJS-019');
+              assert.strictEqual(result.implicitResults, undefined);
+            } else {
+              await assert.rejects(() => conn.runPipeline(pipeline), /NJS-019/);
+            }
+          }
+        }
+      }
+      const result = await conn.execute('SELECT 42 FROM dual');
+      assert.deepStrictEqual(result.rows, [[42]]);
+    }); // 324.6.3
   }); // 324.6
 
   describe('324.7 recovery outside a pipeline', function() {
@@ -2310,5 +2368,110 @@ describe('324. pipeline.js', function() {
         await conn.close();
       }
     });
+
+    it('324.7.3 reuses the connection after a fallback fetch fails', async function() {
+      const conn = await oracledb.getConnection(dbConfig);
+      try {
+        for (const opType of ['fetchOne', 'fetchMany', 'fetchAll']) {
+          for (const continueOnError of [false, true]) {
+            const pipeline = new oracledb.Pipeline();
+            if (opType === 'fetchOne') {
+              pipeline.addFetchOne('SELECT 1 / 0 FROM dual', [],
+                {prefetchRows: 0, fetchArraySize: 1});
+            } else {
+              const sql = 'SELECT 1 / (CASE WHEN level = 3 THEN 0 ELSE 1 END) ' +
+                'FROM dual CONNECT BY level <= 4';
+              const options = {prefetchRows: 1, fetchArraySize: 1};
+              if (opType === 'fetchMany')
+                pipeline.addFetchMany(sql, [], options, 4);
+              else
+                pipeline.addFetchAll(sql, [], options, 1);
+            }
+            if (continueOnError) {
+              const results = await conn.runPipeline(pipeline, true);
+              assertErrorCode(results[0].error, 'ORA-01476', 1476);
+            } else {
+              await assert.rejects(() => conn.runPipeline(pipeline), /ORA-01476/);
+            }
+            const result = await conn.execute('SELECT 42 FROM dual');
+            assert.deepStrictEqual(result.rows, [[42]]);
+          }
+        }
+      } finally {
+        await conn.close();
+      }
+    }); // 324.7.3
+
+    it('324.7.4 preserves fetchAll errors when statement caching is disabled', async function() {
+      if (!supportsPipelining) this.skip();
+      const originalHandler = oracledb.fetchTypeHandler;
+      const fetchError = new Error('fetch conversion failed');
+      oracledb.fetchTypeHandler = metadata => metadata.name === 'TARGET' ?
+        {converter: () => {
+          throw fetchError;
+        }} : undefined;
+      let conn;
+      try {
+        conn = await oracledb.getConnection({...dbConfig, stmtCacheSize: 0});
+        for (const continueOnError of [false, true]) {
+          const pipeline = new oracledb.Pipeline();
+          pipeline.addFetchAll(
+            'SELECT level AS TARGET FROM dual CONNECT BY level <= 4',
+            [], {prefetchRows: 1}, 1);
+          pipeline.addFetchOne('SELECT 42 FROM dual');
+          if (continueOnError) {
+            const results = await conn.runPipeline(pipeline, true);
+            assert.strictEqual(results[0].error, fetchError);
+            assert.deepStrictEqual(results[1].rows, [[42]]);
+          } else {
+            await assert.rejects(() => conn.runPipeline(pipeline),
+              err => err === fetchError);
+          }
+          const result = await conn.execute('SELECT 99 FROM dual');
+          assert.deepStrictEqual(result.rows, [[99]]);
+        }
+      } finally {
+        oracledb.fetchTypeHandler = originalHandler;
+        if (conn) await conn.close();
+      }
+    }); // 324.7.4
+
+    it('324.7.5 preserves fetchOne and fetchMany errors in true pipelining', async function() {
+      if (!supportsPipelining) this.skip();
+      const originalHandler = oracledb.fetchTypeHandler;
+      const fetchError = new Error('fetch conversion failed');
+      oracledb.fetchTypeHandler = metadata => metadata.name === 'TARGET' ?
+        {converter: () => {
+          throw fetchError;
+        }} : undefined;
+      let conn;
+      try {
+        conn = await oracledb.getConnection({...dbConfig, stmtCacheSize: 0});
+        for (const opType of ['fetchOne', 'fetchMany']) {
+          for (const continueOnError of [false, true]) {
+            const pipeline = new oracledb.Pipeline();
+            const sql = 'SELECT level AS TARGET FROM dual CONNECT BY level <= 4';
+            if (opType === 'fetchOne')
+              pipeline.addFetchOne(sql);
+            else
+              pipeline.addFetchMany(sql, [], {prefetchRows: 1}, 2);
+            pipeline.addFetchOne('SELECT 42 FROM dual');
+            if (continueOnError) {
+              const results = await conn.runPipeline(pipeline, true);
+              assert.strictEqual(results[0].error, fetchError);
+              assert.deepStrictEqual(results[1].rows, [[42]]);
+            } else {
+              await assert.rejects(() => conn.runPipeline(pipeline),
+                err => err === fetchError);
+            }
+            const result = await conn.execute('SELECT 99 FROM dual');
+            assert.deepStrictEqual(result.rows, [[99]]);
+          }
+        }
+      } finally {
+        oracledb.fetchTypeHandler = originalHandler;
+        if (conn) await conn.close();
+      }
+    }); // 324.7.5
   }); // 324.7
 });
