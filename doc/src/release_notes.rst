@@ -37,6 +37,10 @@ Thin Mode Changes
 #)  Fixed issue where :meth:`resultset.getRows()` sometimes returns more rows
     than requested when fetching from a REF CURSOR.
 
+#)  Fixed pooled connections to resolve hostnames again when creating new
+    physical connections, allowing them to use updated DNS addresses.
+    See `Issue #1801 <https://github.com/oracle/node-oracledb/issues/1801>`__.
+
 Thick Mode Changes
 ++++++++++++++++++
 
