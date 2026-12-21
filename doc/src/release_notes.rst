@@ -42,6 +42,9 @@ Common Changes
 Thin Mode Changes
 +++++++++++++++++
 
+#)  Fixed issue where ``EXPLAIN PLAN`` statement threw error incorrectly
+    for SQL statements with bind placeholders.
+
 #)  Fixed connection setup failure cleanup to avoid redundant finalizer
     cleanup after the connection is disconnected.
 

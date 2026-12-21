@@ -831,6 +831,60 @@ describe('4. binding.js', function() {
         /ORA-01036:|NJS-098:/
       );
     });
+
+    it('4.9.8 EXPLAIN PLAN allows omitted and empty binds', async function() {
+      const sql = 'EXPLAIN PLAN FOR SELECT :1, :2 FROM dual';
+
+      try {
+        await connection.execute(sql);
+        await connection.execute(sql, []);
+        await connection.execute(sql, {});
+      } finally {
+        await connection.rollback();
+      }
+    });
+
+    it('4.9.9 EXPLAIN PLAN rejects named binds', async function() {
+      const sql = 'EXPLAIN PLAN FOR SELECT :x, :y FROM dual';
+      const expected = {code: oracledb.thin ? 'NJS-205' : 'ORA-01036'};
+
+      await assert.rejects(connection.execute(sql, {x: 10, y: 20}), expected);
+    });
+
+    it('4.9.10 EXPLAIN PLAN rejects any nonzero number of binds', async function() {
+      const sql = 'EXPLAIN PLAN FOR SELECT :1, :2 FROM dual';
+      const expected = {code: oracledb.thin ? 'NJS-205' : 'ORA-01036'};
+
+      for (const binds of [[10], [10, 20], [10, 20, 30]]) {
+        await assert.rejects(connection.execute(sql, binds), expected);
+      }
+    });
+
+    it('4.9.11 EXPLAIN PLAN rejects binds even without placeholders', async function() {
+      const sql = 'EXPLAIN PLAN FOR SELECT 1 FROM dual';
+      const expected = {code: oracledb.thin ? 'NJS-205' : 'ORA-01036'};
+
+      for (const binds of [[10], {x: 10}]) {
+        await assert.rejects(connection.execute(sql, binds), expected);
+      }
+    });
+
+    it('4.9.12 cached EXPLAIN PLAN succeeds after bind validation fails', async function() {
+      const sql = 'EXPLAIN PLAN FOR SELECT :1, :2 FROM dual';
+      const expected = {code: oracledb.thin ? 'NJS-205' : 'ORA-01036'};
+      const conn = await oracledb.getConnection({...dbConfig, stmtCacheSize: 1});
+
+      try {
+        await conn.execute(sql);
+        // fetchInfo forces Thin mode to copy the cached statement.
+        const options = {fetchInfo: {X: {type: oracledb.STRING}}};
+        await assert.rejects(conn.execute(sql, [10, 20], options), expected);
+        await assert.rejects(conn.execute(sql, [10, 20]), expected);
+        await conn.execute(sql);
+      } finally {
+        await conn.close();
+      }
+    });
   }); // 4.9
 
   describe('4.10 various quoted binds', function() {

@@ -616,4 +616,18 @@ describe('162. getStmtInfo.js', function() {
       await conn.execute(`DROP TYPE ${typeName} FORCE`);
     }
   });
+
+  it('162.46 EXPLAIN PLAN reports no bind names', async function() {
+    const statements = [
+      `/* plan */ explain plan for delete from ${tableName} where 1 = :x`,
+      'EXPLAIN PLAN FOR SELECT :x, :y, :x FROM dual',
+      'EXPLAIN PLAN FOR SELECT :1, :2 FROM dual'
+    ];
+
+    for (const sql of statements) {
+      const info = await conn.getStatementInfo(sql);
+      assert.strictEqual(info.statementType, oracledb.STMT_TYPE_EXPLAIN_PLAN);
+      assert.deepStrictEqual(info.bindNames, []);
+    }
+  });
 });
