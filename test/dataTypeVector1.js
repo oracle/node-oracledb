@@ -38,17 +38,15 @@ const testsUtil = require('./testsUtil.js');
 const assist = require('./dataTypeAssist.js');
 
 describe('294. dataTypeVector1.js', function() {
-  let connection = null, isRunnable = false, defaultFetchTypeHandler;
-  let isVectorBinaryRunnable = false;
+  let connection, defaultFetchTypeHandler;
+  let isVectorBinaryRunnable = false, isRunnable = false;
   const tableName = 'nodb_vectorDbTable';
   let origAutoCommit;
 
   before('Get connection', async function() {
     isRunnable = await testsUtil.checkPrerequisites(2304000000, 2304000000);
     if (!isRunnable) this.skip();
-    if (await testsUtil.isVectorBinaryRunnable()) {
-      isVectorBinaryRunnable = true;
-    }
+    isVectorBinaryRunnable = await testsUtil.isVectorBinaryRunnable();
 
     origAutoCommit = oracledb.autoCommit;
     defaultFetchTypeHandler = oracledb.fetchTypeHandler;

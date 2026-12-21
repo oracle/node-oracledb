@@ -39,21 +39,15 @@ const testsUtil = require('./testsUtil.js');
 
 describe('217. aq1.js', function() {
 
-  let isRunnable = true;
-  let conn;
   const AQ_USER = `NODB_SCHEMA_AQTEST1_${testsUtil.generateUniqueSuffix()}`;
   const AQ_USER_PWD = testsUtil.generateRandomPassword();
 
   const rawQueueName = "NODB_RAW_QUEUE";
   const RAW_TABLE = 'NODB_RAW_QUEUE_TAB';
-  let credential;
+  let conn, credential;
 
   before(async function() {
     if (!dbConfig.test.DBA_PRIVILEGE) {
-      isRunnable = false;
-    }
-
-    if (!isRunnable) {
       this.skip();
     } else {
       await testsUtil.createAQtestUser(AQ_USER, AQ_USER_PWD);
@@ -85,7 +79,7 @@ describe('217. aq1.js', function() {
   }); // before()
 
   after(async function() {
-    if (!isRunnable) {
+    if (!dbConfig.test.DBA_PRIVILEGE) {
       return;
     } else {
       await conn.close();

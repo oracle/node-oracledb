@@ -45,15 +45,10 @@ async function getGlobalName(connection) {
 
 describe('193. connProps.js', function() {
 
-  let isRunnable = false;
   let dbaConnection;
 
   before(async function() {
-    if (dbConfig.test.DBA_PRIVILEGE) {
-      isRunnable = true;
-    }
-
-    if (!isRunnable) {
+    if (!dbConfig.test.DBA_PRIVILEGE) {
       this.skip();
     } else {
       const dbaConfig = {

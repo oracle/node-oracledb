@@ -38,12 +38,11 @@ const testsUtil = require('./testsUtil.js');
 
 describe('296. dataTypeVector3.js', function() {
 
-  let connection = null, isRunnable = false, defaultFetchTypeHandler;
+  let connection, isRunnable = false, defaultFetchTypeHandler;
   const tableName = 'nodb_vectorDbTable3';
 
   before('Get connection', async function() {
-    const prerequisites = await testsUtil.checkPrerequisites(2304000000, 2304000000);
-    isRunnable = prerequisites;
+    isRunnable = await testsUtil.checkPrerequisites(2304000000, 2304000000);
     if (!isRunnable) this.skip();
 
     defaultFetchTypeHandler = oracledb.fetchTypeHandler;
