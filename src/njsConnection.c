@@ -73,9 +73,11 @@ NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setClientInfo);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setCurrentSchema);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setDbOp);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setECID);
+NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setEndUserSecurityContext);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setExternalName);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setInternalName);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setModule);
+NJS_NAPI_METHOD_DECL_SYNC(njsConnection_clearEndUserSecurityContext);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setTag);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_setTxnPriority);
 NJS_NAPI_METHOD_DECL_SYNC(njsConnection_appContext);
@@ -144,6 +146,9 @@ static const napi_property_descriptor njsClassProperties[] = {
             NULL, napi_default, NULL },
     { "clearAppContext", NULL, njsConnection_clearAppContext, NULL, NULL,
             NULL, napi_default, NULL },
+    { "clearEndUserSecurityContext", NULL,
+            njsConnection_clearEndUserSecurityContext, NULL, NULL, NULL,
+            napi_default, NULL },
     { "close", NULL, njsConnection_close, NULL, NULL, NULL,
             napi_default, NULL },
     { "commit", NULL, njsConnection_commit, NULL, NULL, NULL,
@@ -221,6 +226,9 @@ static const napi_property_descriptor njsClassProperties[] = {
             NULL },
     { "setECID", NULL, njsConnection_setECID, NULL, NULL, NULL, napi_default,
             NULL },
+    { "setEndUserSecurityContext", NULL,
+            njsConnection_setEndUserSecurityContext, NULL, NULL, NULL,
+            napi_default, NULL },
     { "setExternalName", NULL, njsConnection_setExternalName, NULL, NULL, NULL,
             napi_default, NULL },
     { "setInternalName", NULL, njsConnection_setInternalName, NULL, NULL, NULL,
@@ -353,6 +361,21 @@ static bool njsConnection_changePasswordAsync(njsBaton *baton)
             (uint32_t) baton->passwordLength, baton->newPassword,
             (uint32_t) baton->newPasswordLength) < 0)
         return njsBaton_setErrorDPI(baton);
+
+    return true;
+}
+
+
+//-----------------------------------------------------------------------------
+// njsConnection_clearEndUserSecurityContext()
+//   Clears the end user security context.
+//-----------------------------------------------------------------------------
+NJS_NAPI_METHOD_IMPL_SYNC(njsConnection_clearEndUserSecurityContext, 0, NULL)
+{
+    njsConnection *conn = (njsConnection*) callingInstance;
+
+    if (dpiConn_setEndUserSecurityContextFromOson(conn->handle, NULL, 0) < 0)
+        return njsUtils_throwErrorDPI(env, globals);
 
     return true;
 }
@@ -2326,6 +2349,26 @@ NJS_NAPI_METHOD_IMPL_SYNC(njsConnection_setModule, 1, NULL)
 {
     return njsConnection_setTextAttribute(env, callingInstance, globals,
             args[0], dpiConn_setModule);
+}
+
+
+//-----------------------------------------------------------------------------
+// njsConnection_setEndUserSecurityContext()
+//   Sets the end user security context using its encoded OSON payload.
+//-----------------------------------------------------------------------------
+NJS_NAPI_METHOD_IMPL_SYNC(njsConnection_setEndUserSecurityContext, 1, NULL)
+{
+    njsConnection *conn = (njsConnection*) callingInstance;
+    void *oson;
+    size_t osonLength;
+
+    NJS_CHECK_NAPI(env, napi_get_buffer_info(env, args[0], &oson,
+            &osonLength))
+    if (dpiConn_setEndUserSecurityContextFromOson(conn->handle, oson,
+            (uint32_t) osonLength) < 0)
+        return njsUtils_throwErrorDPI(env, globals);
+
+    return true;
 }
 
 

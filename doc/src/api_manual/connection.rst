@@ -769,9 +769,19 @@ Connection Methods
     database operations are executed on the connection without any end user
     security context.
 
+    If a context is still set when a connection is closed or returned to a
+    pool, node-oracledb clears it as part of connection cleanup. Call this
+    method explicitly if the same connection will continue to be used without
+    the context.
+
+    This method requires Oracle AI Database 26ai or later. Node-oracledb Thick
+    mode additionally requires Oracle Client version 26.1 or later.
+
     See :ref:`deepdatasecurity`.
 
-    Currently, this method is only relevant to node-oracledb's Thin mode.
+    .. versionchanged:: 26.2.0
+
+        Support for this method was added in Thick mode.
 
 .. method:: connection.close()
 
@@ -2393,9 +2403,12 @@ Connection Methods
     Once this method is called, the specified end user security context is
     applicable to all database operations performed on the connection.
 
-    See :ref:`deepdatasecurity`.
+    This method requires Oracle AI Database 26ai or later. Node-oracledb Thick
+    mode additionally requires Oracle Client version 26.1 or later. Deep Data
+    Security requires TCPS connections. Thick mode does not expose the
+    negotiated protocol, so ensure the connection is configured to use TCPS.
 
-    Currently, this method is only relevant to node-oracledb's Thin mode.
+    See :ref:`deepdatasecurity`.
 
     The parameters of the ``connection.setEndUserSecurityContext()`` are:
 
@@ -2405,6 +2418,10 @@ Connection Methods
         * - ``context``
           - Object
           - The end user security context to be set on the connection.
+
+    .. versionchanged:: 26.2.0
+
+        Support for this method was added in Thick mode.
 
 .. method:: connection.shutdown()
 

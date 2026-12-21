@@ -10,6 +10,10 @@ to create an end-user security context containing either only the
 database-access token (single-token), or both the database-access token and an
 end-user identity (two-token).
 
+Deep Data Security requires Oracle AI Database 26ai or later. For
+node-oracledb Thick mode, Oracle Client version 26.1 or later is additionally
+required.
+
 With Oracle AI Database 26ai version 23.26.4 or later, you can set an end-user
 security context containing only the database-access token on a connection.
 For Oracle AI Database versions earlier than 23.26.4, a security context
@@ -24,10 +28,9 @@ access to protected data.
 
 .. versionadded:: 7.0
 
-.. note::
+.. versionchanged:: 26.2.0
 
-    In this release, Deep Data Security is only supported in node-oracledb
-    Thin mode.
+    Support for this class was added in Thick mode.
 
 See :ref:`deepdatasecurity`.
 

@@ -47,6 +47,9 @@ Thick Mode Changes
 #)  Fixed issue where :ref:`database object <dbobjectclass>` binds rejected
     LOB instances used for corresponding database object attributes.
 
+#)  Added support for :ref:`Oracle Deep Data Security <deepdatasecurity>` with
+    Oracle Client 26.1 or later and Oracle AI Database 26ai.
+
 node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (30 Nov 2026)
 -----------------------------------------------------------------------------------------------------------
 

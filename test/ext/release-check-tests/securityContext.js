@@ -26,7 +26,9 @@
  *   327. securityContext.js
  *
  * DESCRIPTION
- *   Tests for Connection#setEndUserSecurityContext().
+ *   Tests for Connection#setEndUserSecurityContext() in Thin and Thick modes.
+ *   Thick mode requires Oracle Client 26.1 or later, Oracle AI Database 26ai,
+ *   and a TCPS test connection. Thin protocol tests are skipped in Thick mode.
  *
  *****************************************************************************/
 "use strict";
@@ -36,10 +38,14 @@ const assert = require("assert");
 const crypto = require("crypto");
 const fs = require("fs");
 const dbConfig = require('../../dbconfig.js');
+const ConnectionImpl = require("../../../lib/impl/connection.js");
 const Message = require("../../../lib/thin/protocol/messages/base.js");
 const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
-(oracledb.thin ? describe : describe.skip)("327. securityContext.js", () => {
+const itThin = oracledb.thin ? it : it.skip;
+const itThick = oracledb.thin ? it.skip : it;
+
+describe("327. securityContext.js", () => {
   let connection;
   let connectionProto;
   let protocolDescriptor;
@@ -48,16 +54,18 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
     connection = await oracledb.getConnection(dbConfig);
     assert(connection);
     connectionProto = Object.getPrototypeOf(connection);
-
-    // Force TCPS for tests that interact with the real connection instance.
     protocolDescriptor = Object.getOwnPropertyDescriptor(
       connectionProto,
       "protocol",
     );
-    Object.defineProperty(connectionProto, "protocol", {
-      configurable: true,
-      get: () => "TCPS",
-    });
+
+    if (oracledb.thin) {
+      // Force TCPS for Thin tests that interact with the real connection.
+      Object.defineProperty(connectionProto, "protocol", {
+        configurable: true,
+        get: () => "TCPS",
+      });
+    }
   });
 
   after(async () => {
@@ -90,6 +98,8 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
     });
     stub._impl = {
       _osonMaxFieldNameSize: osonFieldNameSize,
+      _setEndUserSecurityContext:
+        ConnectionImpl.prototype._setEndUserSecurityContext,
       setEndUserSecurityContext() {},
       clearEndUserSecurityContext() {},
     };
@@ -108,11 +118,13 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
   }
 
   function decodeContextPayload(context) {
-    assert(context instanceof oracledb.EndUserSecurityContext);
-    const encoded = context._getDeobfuscatedFullPayload();
+    const encoded = Buffer.isBuffer(context)
+      ? context
+      : context._getDeobfuscatedFullPayload();
     if (!encoded) {
       return null;
     }
+    assert(Buffer.isBuffer(encoded));
     try {
       const decoded = connection.decodeOSON(encoded);
       if (!decoded) {
@@ -149,6 +161,29 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       Object.freeze(clone.attributes);
     }
     return Object.freeze(clone);
+  }
+
+  function captureArgs(args) {
+    return args.map((arg) => Buffer.isBuffer(arg) ? Buffer.from(arg) : arg);
+  }
+
+  function wrapImplMethod(impl, methodName, wrapper, restorations) {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      impl,
+      methodName,
+    );
+    Object.defineProperty(impl, methodName, {
+      configurable: true,
+      writable: true,
+      value: wrapper,
+    });
+    restorations.push(() => {
+      if (originalDescriptor) {
+        Object.defineProperty(impl, methodName, originalDescriptor);
+      } else {
+        delete impl[methodName];
+      }
+    });
   }
 
   function createSecurityContextPiggybackWriter(securityContext,
@@ -193,7 +228,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       return driverSupportsSecurityContextCache;
     }
     if (!connection || !connection._impl ||
-        typeof connection._impl.setEndUserSecurityContext !== "function") {
+        typeof connection.setEndUserSecurityContext !== "function") {
       driverSupportsSecurityContextCache = false;
       return driverSupportsSecurityContextCache;
     }
@@ -202,8 +237,8 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       endUserToken: "probe-user-token",
     });
     try {
-      connection._impl.setEndUserSecurityContext(probeContext);
-      connection._impl.clearEndUserSecurityContext();
+      connection.setEndUserSecurityContext(probeContext);
+      connection.clearEndUserSecurityContext();
       driverSupportsSecurityContextCache = true;
     } catch {
       driverSupportsSecurityContextCache = false;
@@ -216,7 +251,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       const context = {
@@ -235,9 +270,11 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       assert(captured);
       assert.strictEqual(captured.length, 1);
       const capturedContext = captured[0];
-      assert.strictEqual(capturedContext, securityContext);
-
       const payload = payloadForWire(capturedContext);
+      assert.deepStrictEqual(
+        payload, payloadForWire(securityContext),
+      );
+
       assert.deepStrictEqual(payload, {
         ver: "1.0",
         database_access_token: "db-token-plain",
@@ -254,7 +291,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       const quotedName = 'User "CaseSensitive" Name';
@@ -287,7 +324,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       stub.setEndUserSecurityContext(makeSecurityContext(context));
@@ -295,8 +332,11 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       assert(captured);
       assert.strictEqual(captured.length, 1);
       const [capturedContext] = captured;
-      assert(capturedContext instanceof oracledb.EndUserSecurityContext);
-      const encoded = capturedContext._getDeobfuscatedFullPayload();
+      assert(Buffer.isBuffer(capturedContext) ||
+        capturedContext instanceof oracledb.EndUserSecurityContext);
+      const encoded = Buffer.isBuffer(capturedContext)
+        ? Buffer.from(capturedContext)
+        : capturedContext._getDeobfuscatedFullPayload();
       assert(Buffer.isBuffer(encoded));
       assert(encoded.length > 252);
       encoded.fill(0);
@@ -309,7 +349,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       const securityContext = new oracledb.EndUserSecurityContext({
@@ -321,8 +361,9 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       assert(captured);
       const [capturedContext] = captured;
-      assert.strictEqual(capturedContext, securityContext);
-      assert.deepStrictEqual(payloadForWire(capturedContext), {
+      const payload = payloadForWire(capturedContext);
+      assert.deepStrictEqual(payload, payloadForWire(securityContext));
+      assert.deepStrictEqual(payload, {
         ver: "1.0",
         database_access_token: "db-token-instance",
         end_user_token: "user-token-instance",
@@ -360,7 +401,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       );
     });
 
-    it("327.1.9 Non-TCPS protocol with security context", () => {
+    itThin("327.1.9 Non-TCPS protocol with security context", () => {
       const stub = createStubConnection({ protocol: "TCP" });
 
       assert.throws(
@@ -402,7 +443,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       stub.setEndUserSecurityContext(makeSecurityContext(context));
@@ -435,7 +476,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       let captured;
       stub._impl.setEndUserSecurityContext = (...args) => {
-        captured = args;
+        captured = captureArgs(args);
       };
 
       stub.setEndUserSecurityContext(makeSecurityContext(context));
@@ -443,7 +484,8 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       assert(captured);
       assert.strictEqual(captured.length, 1);
       const capturedContext = captured[0];
-      assert(capturedContext instanceof oracledb.EndUserSecurityContext);
+      assert(Buffer.isBuffer(capturedContext) ||
+        capturedContext instanceof oracledb.EndUserSecurityContext);
       const decoded = decodeContextPayload(capturedContext);
       assert.deepStrictEqual(decoded, {
         ver: "1.0",
@@ -510,37 +552,85 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       );
     });
 
-    it("327.1.17 Thin mode disabled on the connection", () => {
+    itThick("327.1.17 Thick mode sends and clears the encoded context", () => {
       const stub = createStubConnection();
       Object.defineProperty(stub, "thin", {
         configurable: true,
         get: () => false,
       });
-      stub._impl.setEndUserSecurityContext = () => {
-        throw new Error(
-          "NJS-089: End-user security context is not supported by node-oracledb in Thick mode"
-        );
+      Object.defineProperty(stub, "protocol", {
+        configurable: true,
+        get: () => {
+          throw new Error("Thick mode must not read the protocol property");
+        },
+      });
+      let payloadBuffer;
+      let encodedPayload;
+      stub._impl.setEndUserSecurityContext = (payload) => {
+        payloadBuffer = payload;
+        encodedPayload = Buffer.from(payload);
       };
 
-      assert.throws(
-        () =>
-          stub.setEndUserSecurityContext(makeSecurityContext({
-            databaseAccessToken: "db-token-thick",
-            endUserToken: "user-token-thick",
-          })),
-        /NJS-089:/
-        // NJS-089: End-user security context is only supported in thin mode
+      const context = makeSecurityContext({
+        databaseAccessToken: "db-token-thick",
+        endUserToken: "user-token-thick",
+      });
+      stub.setEndUserSecurityContext(context);
+
+      assert.deepStrictEqual(
+        stub.decodeOSON(encodedPayload),
+        payloadForWire(context),
       );
+      assert(payloadBuffer.every((byte) => byte === 0));
+      encodedPayload.fill(0);
     });
 
-    it("327.1.18 Passing undefined is not allowed", () => {
+    itThick("327.1.18 Thick mode clears the encoded context when the native setter fails", () => {
+      const stub = createStubConnection();
+      Object.defineProperty(stub, "thin", {
+        configurable: true,
+        get: () => false,
+      });
+      Object.defineProperty(stub, "protocol", {
+        configurable: true,
+        get: () => {
+          throw new Error("Thick mode must not read the protocol property");
+        },
+      });
+      const nativeError = new Error("DPI-1010: not connected");
+      let payloadBuffer;
+      let encodedPayload;
+      stub._impl.setEndUserSecurityContext = (payload) => {
+        payloadBuffer = payload;
+        encodedPayload = Buffer.from(payload);
+        throw nativeError;
+      };
+
+      const context = makeSecurityContext({
+        databaseAccessToken: "db-token-thick-error",
+        endUserToken: "user-token-thick-error",
+      });
+
+      assert.throws(
+        () => stub.setEndUserSecurityContext(context),
+        (error) => error === nativeError,
+      );
+      assert.deepStrictEqual(
+        connection.decodeOSON(encodedPayload),
+        payloadForWire(context),
+      );
+      assert(Buffer.isBuffer(payloadBuffer));
+      assert(payloadBuffer.every((byte) => byte === 0));
+    });
+
+    it("327.1.19 Passing undefined is not allowed", () => {
       const stub = createStubConnection();
       const callArgs = [];
       stub._impl.setEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
       stub._impl.clearEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
 
       const securityContext = makeSecurityContext({
@@ -556,10 +646,12 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       assert.strictEqual(callArgs.length, 1);
       assert.strictEqual(callArgs[0].length, 1);
-      assert.strictEqual(callArgs[0][0], securityContext);
+      assert.deepStrictEqual(
+        payloadForWire(callArgs[0][0]), payloadForWire(securityContext),
+      );
     });
 
-    it("327.1.19 Replacing thin security context keeps a direct reference", () => {
+    itThin("327.1.20 Replacing thin security context keeps a direct reference", () => {
       const impl = Object.create(Object.getPrototypeOf(connection._impl));
       impl._protocol = {
         caps: {
@@ -590,7 +682,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       );
     });
 
-    it("327.1.20 Hash piggybacks reuse token contexts and send changed attributes", () => {
+    itThin("327.1.21 Hash piggybacks reuse token contexts and send changed attributes", () => {
       const securityContext = makeSecurityContext({
         databaseAccessToken: "db-token-hash",
         endUserToken: "user-token-hash",
@@ -650,7 +742,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       secondPairs[0].valueBytes.fill(0);
     });
 
-    it("327.1.20.1 Keeps the full payload after an execute write fails before a response", async () => {
+    itThin("327.1.22 Keeps the full payload after an execute write fails before a response", async () => {
       const securityContext = makeSecurityContext({
         databaseAccessToken: "db-token-write-failure",
         endUserToken: "user-token-write-failure",
@@ -737,7 +829,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       laterPairs[0].valueBytes.fill(0);
     });
 
-    it("327.1.21 Named contexts always use the full payload", () => {
+    itThin("327.1.23 Named contexts always use the full payload", () => {
       const securityContext = makeSecurityContext({
         databaseAccessToken: "db-token-named-hash",
         endUserName: "named-user",
@@ -766,7 +858,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       secondPairs[0].valueBytes.fill(0);
     });
 
-    it("327.1.22 Hash piggybacks fall back to full payloads when unsupported", () => {
+    itThin("327.1.24 Hash piggybacks fall back to full payloads when unsupported", () => {
       const securityContext = makeSecurityContext({
         databaseAccessToken: "db-token-no-hash",
         endUserToken: "user-token-no-hash",
@@ -795,7 +887,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       secondPairs[0].valueBytes.fill(0);
     });
 
-    it("327.1.23 Hashes data roles using Unicode code-point order", () => {
+    itThin("327.1.25 Hashes data roles using Unicode code-point order", () => {
       const securityContext = makeSecurityContext({
         databaseAccessToken: "db-token-unicode-hash",
         dataRoles: ["😀", "\uE000"],
@@ -807,7 +899,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       assert.strictEqual(securityContext._getDeobfuscatedHash(), expectedHash);
     });
 
-    it("327.1.23.1 Preserves OSON role order but hashes roles as a set", () => {
+    itThin("327.1.26 Preserves OSON role order but hashes roles as a set", () => {
       const firstSecurityContext = makeSecurityContext({
         databaseAccessToken: "db-token-role-order",
         endUserToken: "user-token-role-order",
@@ -834,7 +926,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       );
     });
 
-    it("327.1.24 A refreshed database token resends the full OSON payload", () => {
+    itThin("327.1.27 A refreshed database token resends the full OSON payload", () => {
       const impl = Object.create(Object.getPrototypeOf(connection._impl));
       impl.pipelineMode = 0;
       impl._protocol = {
@@ -893,10 +985,10 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const callArgs = [];
       const stub = createStubConnection();
       stub._impl.setEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
       stub._impl.clearEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
 
       const securityContext = makeSecurityContext(context);
@@ -905,7 +997,9 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       assert.strictEqual(callArgs.length, 2);
       assert.strictEqual(callArgs[0].length, 1);
-      assert.strictEqual(callArgs[0][0], securityContext);
+      assert.deepStrictEqual(
+        payloadForWire(callArgs[0][0]), payloadForWire(securityContext),
+      );
       assert.strictEqual(callArgs[1].length, 0);
     });
 
@@ -914,10 +1008,10 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const callArgs = [];
 
       stub._impl.setEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
       stub._impl.clearEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
 
       const firstContext = {
@@ -941,11 +1035,15 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       assert.strictEqual(callArgs.length, 3);
       assert.strictEqual(callArgs[0].length, 1);
       const firstContextArg = callArgs[0][0];
-      assert.strictEqual(firstContextArg, firstSecurityContext);
+      assert.deepStrictEqual(
+        payloadForWire(firstContextArg), payloadForWire(firstSecurityContext),
+      );
       assert.strictEqual(callArgs[1].length, 0);
       assert.strictEqual(callArgs[2].length, 1);
       const secondContextArg = callArgs[2][0];
-      assert.strictEqual(secondContextArg, secondSecurityContext);
+      assert.deepStrictEqual(
+        payloadForWire(secondContextArg), payloadForWire(secondSecurityContext),
+      );
 
       const secondPayload = payloadForWire(secondSecurityContext);
       assert.strictEqual(secondPayload.end_user_name, "user-two");
@@ -969,7 +1067,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       );
     });
 
-    it("327.2.5 Clearing thin security context preserves caller-owned payload", () => {
+    itThin("327.2.5 Clearing thin security context preserves caller-owned payload", () => {
       const impl = Object.create(Object.getPrototypeOf(connection._impl));
       impl._protocol = {
         caps: {
@@ -995,7 +1093,7 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const stub = createStubConnection();
       const callArgs = [];
       stub._impl.clearEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+        callArgs.push(captureArgs(args));
       };
 
       stub.clearEndUserSecurityContext();
@@ -1150,26 +1248,21 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       const originalClear = impl.clearEndUserSecurityContext
         ? impl.clearEndUserSecurityContext.bind(impl)
         : undefined;
-      implRestorations.push(() => {
-        impl.setEndUserSecurityContext = originalSet;
-      });
-      implRestorations.push(() => {
-        impl.clearEndUserSecurityContext = originalClear;
-      });
-      impl.setEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+      wrapImplMethod(impl, "setEndUserSecurityContext", (...args) => {
+        callArgs.push(captureArgs(args));
         return originalSet ? originalSet(...args) : undefined;
-      };
-      impl.clearEndUserSecurityContext = (...args) => {
-        callArgs.push(args);
+      }, implRestorations);
+      wrapImplMethod(impl, "clearEndUserSecurityContext", (...args) => {
+        callArgs.push(captureArgs(args));
         return originalClear ? originalClear(...args) : undefined;
-      };
+      }, implRestorations);
 
       pooledConn.setEndUserSecurityContext(makeSecurityContext(context));
       assert(callArgs.length >= 1);
       assert.strictEqual(callArgs[0].length, 1);
       const pooledContextArg = callArgs[0][0];
-      assert(pooledContextArg instanceof oracledb.EndUserSecurityContext);
+      assert(Buffer.isBuffer(pooledContextArg) ||
+        pooledContextArg instanceof oracledb.EndUserSecurityContext);
 
       const decoded = decodeContextPayload(pooledContextArg);
       const expected = decodeContextPayload(makeSecurityContext(context));
@@ -1200,31 +1293,29 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         ? firstImpl.clearEndUserSecurityContext.bind(firstImpl)
         : undefined;
 
-      implRestorations.push(() => {
-        firstImpl.setEndUserSecurityContext = firstOriginalSet;
-      });
-      implRestorations.push(() => {
-        firstImpl.clearEndUserSecurityContext = firstOriginalClear;
-      });
-
-      firstImpl.setEndUserSecurityContext = (...args) => {
-        firstSetCalls.push(args);
+      wrapImplMethod(firstImpl, "setEndUserSecurityContext", (...args) => {
+        firstSetCalls.push(captureArgs(args));
         return firstOriginalSet ? firstOriginalSet(...args) : undefined;
-      };
-      firstImpl.clearEndUserSecurityContext = (...args) => {
-        firstClearCalls.push(args);
+      }, implRestorations);
+      wrapImplMethod(firstImpl, "clearEndUserSecurityContext", (...args) => {
+        firstClearCalls.push(captureArgs(args));
         return firstOriginalClear ? firstOriginalClear(...args) : undefined;
-      };
+      }, implRestorations);
 
       firstConn.setEndUserSecurityContext(makeSecurityContext(firstContext));
       assert(firstSetCalls.length >= 1);
       const firstCapturedContext = firstSetCalls[0][0];
-      assert(firstCapturedContext instanceof oracledb.EndUserSecurityContext);
+      assert(Buffer.isBuffer(firstCapturedContext) ||
+        firstCapturedContext instanceof oracledb.EndUserSecurityContext);
+      assert.deepStrictEqual(
+        payloadForWire(firstCapturedContext),
+        payloadForWire(makeSecurityContext(firstContext)),
+      );
 
       await firstConn.close();
       connectionsToClose.pop();
 
-      if (firstClearCalls.length > 0) {
+      if (oracledb.thin && firstClearCalls.length > 0) {
         assert.strictEqual(firstClearCalls[0].length, 0);
       }
 
@@ -1247,32 +1338,32 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         ? reusedImpl.clearEndUserSecurityContext.bind(reusedImpl)
         : undefined;
 
-      implRestorations.push(() => {
-        reusedImpl.setEndUserSecurityContext = reusedOriginalSet;
-      });
-      implRestorations.push(() => {
-        reusedImpl.clearEndUserSecurityContext = reusedOriginalClear;
-      });
-
-      reusedImpl.setEndUserSecurityContext = (...args) => {
-        reusedSetCalls.push(args);
+      wrapImplMethod(reusedImpl, "setEndUserSecurityContext", (...args) => {
+        reusedSetCalls.push(captureArgs(args));
         return reusedOriginalSet ? reusedOriginalSet(...args) : undefined;
-      };
-      reusedImpl.clearEndUserSecurityContext = (...args) => {
-        reusedClearCalls.push(args);
+      }, implRestorations);
+      wrapImplMethod(reusedImpl, "clearEndUserSecurityContext", (...args) => {
+        reusedClearCalls.push(captureArgs(args));
         return reusedOriginalClear ? reusedOriginalClear(...args) : undefined;
-      };
+      }, implRestorations);
 
       reusedConn.setEndUserSecurityContext(makeSecurityContext(secondContext));
       assert(reusedSetCalls.length >= 1);
       const reusedCapturedContext = reusedSetCalls[0][0];
-      assert(reusedCapturedContext instanceof oracledb.EndUserSecurityContext);
+      assert(Buffer.isBuffer(reusedCapturedContext) ||
+        reusedCapturedContext instanceof oracledb.EndUserSecurityContext);
+      assert.deepStrictEqual(
+        payloadForWire(reusedCapturedContext),
+        payloadForWire(makeSecurityContext(secondContext)),
+      );
 
       await reusedConn.close();
       connectionsToClose.pop();
 
-      assert(reusedClearCalls.length >= 1);
-      assert.strictEqual(reusedClearCalls[0].length, 0);
+      if (oracledb.thin) {
+        assert(reusedClearCalls.length >= 1);
+        assert.strictEqual(reusedClearCalls[0].length, 0);
+      }
     });
   });
 
@@ -1634,21 +1725,14 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         ? firstImpl.clearEndUserSecurityContext.bind(firstImpl)
         : undefined;
 
-      implRestorations.push(() => {
-        firstImpl.setEndUserSecurityContext = firstOriginalSet;
-      });
-      implRestorations.push(() => {
-        firstImpl.clearEndUserSecurityContext = firstOriginalClear;
-      });
-
-      firstImpl.setEndUserSecurityContext = (...args) => {
-        firstSetCalls.push(args);
+      wrapImplMethod(firstImpl, "setEndUserSecurityContext", (...args) => {
+        firstSetCalls.push(captureArgs(args));
         return firstOriginalSet ? firstOriginalSet(...args) : undefined;
-      };
-      firstImpl.clearEndUserSecurityContext = (...args) => {
-        firstClearCalls.push(args);
+      }, implRestorations);
+      wrapImplMethod(firstImpl, "clearEndUserSecurityContext", (...args) => {
+        firstClearCalls.push(captureArgs(args));
         return firstOriginalClear ? firstOriginalClear(...args) : undefined;
-      };
+      }, implRestorations);
 
       const firstSecurityContext = makeSecurityContext({
         databaseAccessToken: midtierToken,
@@ -1661,15 +1745,16 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       assert.strictEqual(firstSetCalls.length, 1);
       const firstCapturedContext = firstSetCalls[0][0];
-      assert.strictEqual(firstCapturedContext, firstSecurityContext);
       const firstDecoded = decodeContextPayload(firstCapturedContext);
-      assert(firstDecoded);
+      assert.deepStrictEqual(firstDecoded, payloadForWire(firstSecurityContext));
 
       await firstConn.close();
       connectionsToClose.pop();
 
-      assert(firstClearCalls.length >= 1);
-      assert.strictEqual(firstClearCalls[0].length, 0);
+      if (oracledb.thin) {
+        assert(firstClearCalls.length >= 1);
+        assert.strictEqual(firstClearCalls[0].length, 0);
+      }
 
       const reusedSetCalls = [];
       const reusedClearCalls = [];
@@ -1683,21 +1768,14 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         ? reusedImpl.clearEndUserSecurityContext.bind(reusedImpl)
         : undefined;
 
-      implRestorations.push(() => {
-        reusedImpl.setEndUserSecurityContext = reusedOriginalSet;
-      });
-      implRestorations.push(() => {
-        reusedImpl.clearEndUserSecurityContext = reusedOriginalClear;
-      });
-
-      reusedImpl.setEndUserSecurityContext = (...args) => {
-        reusedSetCalls.push(args);
+      wrapImplMethod(reusedImpl, "setEndUserSecurityContext", (...args) => {
+        reusedSetCalls.push(captureArgs(args));
         return reusedOriginalSet ? reusedOriginalSet(...args) : undefined;
-      };
-      reusedImpl.clearEndUserSecurityContext = (...args) => {
-        reusedClearCalls.push(args);
+      }, implRestorations);
+      wrapImplMethod(reusedImpl, "clearEndUserSecurityContext", (...args) => {
+        reusedClearCalls.push(captureArgs(args));
         return reusedOriginalClear ? reusedOriginalClear(...args) : undefined;
-      };
+      }, implRestorations);
 
       reusedConn.setEndUserSecurityContext(makeSecurityContext({
         databaseAccessToken: midtierToken,
@@ -1708,8 +1786,16 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       }));
 
       const reusedCapturedContext = reusedSetCalls[0][0];
-      assert(reusedCapturedContext instanceof oracledb.EndUserSecurityContext);
+      assert(Buffer.isBuffer(reusedCapturedContext) ||
+        reusedCapturedContext instanceof oracledb.EndUserSecurityContext);
       const reusedDecoded = decodeContextPayload(reusedCapturedContext);
+      assert.deepStrictEqual(reusedDecoded, payloadForWire(makeSecurityContext({
+        databaseAccessToken: midtierToken,
+        endUserToken: userToken2,
+        attributes: {
+          region: "apac",
+        },
+      })));
       assert.strictEqual(firstDecoded.end_user_token, userToken1);
       assert.strictEqual(reusedDecoded.end_user_token, userToken2);
       assert.deepStrictEqual(firstDecoded.attributes, [
@@ -1730,13 +1816,10 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         : undefined;
       const firstSetCalls = [];
 
-      implRestorations.push(() => {
-        firstImpl.setEndUserSecurityContext = firstOriginalSet;
-      });
-      firstImpl.setEndUserSecurityContext = (...args) => {
-        firstSetCalls.push(args);
+      wrapImplMethod(firstImpl, "setEndUserSecurityContext", (...args) => {
+        firstSetCalls.push(captureArgs(args));
         return firstOriginalSet ? firstOriginalSet(...args) : undefined;
-      };
+      }, implRestorations);
 
       const firstSecurityContext = makeSecurityContext({
         databaseAccessToken: midtierToken,
@@ -1749,8 +1832,8 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       firstConn.setEndUserSecurityContext(firstSecurityContext);
 
       const firstCaptured = firstSetCalls[0][0];
-      assert.strictEqual(firstCaptured, firstSecurityContext);
       const firstDecoded = decodeContextPayload(firstCaptured);
+      assert.deepStrictEqual(firstDecoded, payloadForWire(firstSecurityContext));
 
       await firstConn.close();
       connectionsToClose.pop();
@@ -1763,13 +1846,10 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
         : undefined;
       const secondSetCalls = [];
 
-      implRestorations.push(() => {
-        secondImpl.setEndUserSecurityContext = secondOriginalSet;
-      });
-      secondImpl.setEndUserSecurityContext = (...args) => {
-        secondSetCalls.push(args);
+      wrapImplMethod(secondImpl, "setEndUserSecurityContext", (...args) => {
+        secondSetCalls.push(captureArgs(args));
         return secondOriginalSet ? secondOriginalSet(...args) : undefined;
-      };
+      }, implRestorations);
 
       const secondSecurityContext = makeSecurityContext({
         databaseAccessToken: midtierToken,
@@ -1782,8 +1862,8 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
       secondConn.setEndUserSecurityContext(secondSecurityContext);
 
       const secondCaptured = secondSetCalls[0][0];
-      assert.strictEqual(secondCaptured, secondSecurityContext);
       const secondDecoded = decodeContextPayload(secondCaptured);
+      assert.deepStrictEqual(secondDecoded, payloadForWire(secondSecurityContext));
       assert.deepStrictEqual(firstDecoded.data_roles, ["role-two"]);
       assert.deepStrictEqual(secondDecoded.data_roles, ["role-three"]);
       assert.deepStrictEqual(firstDecoded.attributes, [
@@ -1920,6 +2000,16 @@ const Protocol = require("../../../lib/thin/protocol/protocol.js");
 
       const clearedSessionContext = await getXsSessionContext(pooledConn);
       assertSchemaUserContext(clearedSessionContext);
+
+      pooledConn.setEndUserSecurityContext(makeSecurityContext({
+        databaseAccessToken: midtierToken,
+        endUserToken: userToken1,
+      }));
+      const restoredSessionContext = await getXsSessionContext(pooledConn);
+      assert.strictEqual(
+        getSessionXsUser(restoredSessionContext),
+        firstSessionUser,
+      );
     });
 
     it("327.6.7 Security context across pooled connection close and reacquire", async function() {

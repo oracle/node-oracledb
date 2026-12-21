@@ -29,6 +29,12 @@
  *   NODE_ORACLEDB_CONNECTIONSTRING, NODE_ORACLEDB_WALLET_LOCATION,
  *   NODE_ORACLEDB_WALLET_PASSWORD
  *     Database pool configuration. The connection string must use TCPS.
+ *   NODE_ORACLEDB_DRIVER_MODE
+ *     Optional. Set to "thick" to enable Thick mode; the default is Thin.
+ *   NODE_ORACLEDB_CLIENT_LIB_DIR
+ *     Oracle Client library directory for Thick mode on Windows and macOS.
+ *     On Linux, make sure the Oracle Client libraries are on the system
+ *     library search path before starting Node.js.
  *   DEEPSEC_AZURE_TENANT_ID, DEEPSEC_AZURE_CLIENT_ID,
  *   DEEPSEC_AZURE_CLIENT_CREDENTIAL, DEEPSEC_AZURE_SCOPE
  *     One Azure configuration used for both application-token and OBO flows.
@@ -56,6 +62,10 @@
  *   DEEPSEC_CONTEXT_RESOLUTION=operation \
  *     node examples/deepDataSecurityPoolWithPlugins.js
  *
+ *   # Thick mode (set NODE_ORACLEDB_CLIENT_LIB_DIR on Windows or macOS)
+ *   NODE_ORACLEDB_DRIVER_MODE=thick \
+ *     node examples/deepDataSecurityPoolWithPlugins.js
+ *
  * ENDPOINTS
  *   POST /login                    Obtain a user bearer token with ROPC.
  *   GET  /employees                OBO with a bearer token; app fallback otherwise.
@@ -75,6 +85,16 @@ const axios = require("axios");
 const { HttpsProxyAgent } = require("https-proxy-agent");
 const { ProxyAgent, fetch } = require("undici");
 const oracledb = require("oracledb");
+
+if (process.env.NODE_ORACLEDB_DRIVER_MODE === "thick") {
+  let clientOpts = {};
+  if (process.platform === "win32" || process.platform === "darwin") {
+    clientOpts = { libDir: process.env.NODE_ORACLEDB_CLIENT_LIB_DIR };
+  }
+  oracledb.initOracleClient(clientOpts);
+}
+
+console.log(oracledb.thin ? "Running in thin mode" : "Running in thick mode");
 
 // Loading the provider registers the createPool() configuration hook.
 require("../plugins/token/endUserSecurityProvider");

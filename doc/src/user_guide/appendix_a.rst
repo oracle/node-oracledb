@@ -151,7 +151,7 @@ node-oracledb Thin and Thick modes. For more details see :ref:`modediff`.
       - Yes
     * - Oracle AI Database 26ai Deep Data Security (see :ref:`deepdatasecurity`)
       - Yes
-      - No
+      - Yes
     * - Lightweight Directory Access Protocol (LDAP) connections
       - No
       - Yes

@@ -2125,12 +2125,14 @@ Deep Data Security
 Oracle Deep Data Security is a database-enforced data authorization framework
 which enables you to specify application-level security requirements directly
 at the database layer. Deep Data Security ensures fine-grained and end-to-end
-user access control at the row, column, and cell levels. Deep Data Security
-requires Oracle AI Database 26ai.
+user access control at the row, column, and cell levels.
 
-.. note::
-
-    Oracle Deep Data Security is only supported in node-oracledb Thin mode.
+Oracle Deep Data Security requires Oracle AI Database 26ai or later. In
+node-oracledb Thick mode, Oracle Client version 26.1 or later is additionally
+required. Deep Data Security requires TCPS connections. Thick mode does not
+expose the negotiated protocol, so ensure the connection string is configured
+to use TCPS. Support for Deep Data Security in Thick mode was introduced in
+node-oracledb 26.2.0.
 
 With Deep Data Security, an application sends a specific set of identity and
 authorization details called end-user security context payload to the
@@ -2321,9 +2323,8 @@ pool is:
 
     connection.setEndUserSecurityContext(user_context);
 
-Using :meth:`connection.setEndUserSecurityContext()` in node-oracledb Thick
-mode will raise the error ``NJS-089: setting End User Security Context is not
-supported by node-oracledb in Thick mode``.
+In Thick mode, :meth:`connection.setEndUserSecurityContext()` requires Oracle
+Client version 26.1 or later.
 
 .. _awaitendusersecuritycontext:
 
@@ -2386,13 +2387,17 @@ This reverts the connection to its original state in which subsequent database
 operations are executed on the connection without any end-user security
 context.
 
-Calling :meth:`connection.clearEndUserSecurityContext()` removes the reference
+If you want subsequent operations on the same connection to use the normal
+database login, clear the context explicitly before those operations. If the
+context is still set when the connection is closed or returned to a pool,
+node-oracledb clears it as part of connection cleanup.
+
+Calling :meth:`connection.clearEndUserSecurityContext()` clears the context
 from the connection but does not modify the
 :ref:`EndUserSecurityContext <endusersecuritycontextclass>` instance.
 
-Using this method in node-oracledb Thick mode will raise the error ``NJS-089:
-clearing End User Security Context is not supported by node-oracledb in Thick
-mode``.
+In Thick mode, clearing an end-user security context requires Oracle Client
+version 26.1 or later.
 
 Calling :meth:`connection.clearEndUserSecurityContext()` without previously
 setting an end-user security context payload using
