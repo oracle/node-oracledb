@@ -34,6 +34,9 @@ Common Changes
 Thin Mode Changes
 +++++++++++++++++
 
+#)  Fixed connection setup failure cleanup to avoid redundant finalizer
+    cleanup after the connection is disconnected.
+
 #)  Fixed issue where :meth:`resultset.getRows()` sometimes returns more rows
     than requested when fetching from a REF CURSOR.
 
