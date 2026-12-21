@@ -13,6 +13,16 @@ that impact both Thin and Thick modes ('Common'), the changes that
 affect Thin mode (the default runtime behavior of node-oracledb from 6.0.0),
 and the changes that affect the optional :ref:`Thick Mode <enablingthick>`.
 
+node-oracledb `v26.2.0 <https://github.com/oracle/node-oracledb/compare/v26.1.0...v26.2.0>`__ (TBD)
+-----------------------------------------------------------------------------------------------------------
+
+Common Changes
+++++++++++++++
+
+#)  Fixed bug where the Azure token plugin failed to created a
+    ``ManagedIdentityCredential`` object when a managed identity client ID is
+    configured in the default credential chain.
+
 node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (30 Nov 2026)
 -----------------------------------------------------------------------------------------------------------
 

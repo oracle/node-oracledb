@@ -65,6 +65,7 @@
  *   - AZURE_TENANT_ID
  *   - AZURE_CLIENT_ID
  *   - AZURE_CLIENT_SECRET
+ *   - NODE_ORACLEDB_CONNECTIONSTRING_AZURE_MANAGED_IDENTITY (optional)
  *
  * ENV VARIABLE FORMATS
  *   1. NODE_ORACLEDB_CONNECTIONSTRING_AZURE:
@@ -76,8 +77,13 @@
  *
  *   3. NODE_ORACLEDB_CONNECTIONSTRING_CERT_VAULT:
  *      config-azure://{appconfig-name}[?key=prefix&azure_client_id=...&azure_client_certificate_path=...&azure_tenant_id=...]
+ *   4. NODE_ORACLEDB_CONNECTIONSTRING_AZURE_MANAGED_IDENTITY:
+ *      config-azure://{appconfig-name}?key=prefix&azure_managed_identity_client_id=...
+ *      Omit client secret, certificate, and authentication parameters so the
+ *      default credential chain uses the user-assigned identity. Grant that
+ *      identity access to the App Configuration values.
  *
- *   4. NODE_ORACLEDB_CONNECTIONSTRING_WALLET:
+ *   5. NODE_ORACLEDB_CONNECTIONSTRING_WALLET:
  *      config-azure://{appconfig-name}[?key=prefix&azure_client_id=...&azure_client_secret=...&azure_tenant_id=...]
  *      Use the prefix such that the wallet_location field contains the vault URI link (prefix/wallet_location={"uri":"https://vault_url/secrets/secretkey"}).
  */
@@ -347,5 +353,45 @@ describe('1. Azure Configuration Store', function() {
       assert(result.rows[0][0], 2);
       await connection.close();
     }); // 1.22
+
+    it('1.23 Azure Config Store with a user-assigned managed identity', async function() {
+      const connectString =
+        process.env.NODE_ORACLEDB_CONNECTIONSTRING_AZURE_MANAGED_IDENTITY;
+      if (!connectString) {
+        this.skip();
+      }
+
+      // Ensure EnvironmentCredential cannot succeed first and mask the
+      // managed identity path this integration case is intended to exercise.
+      const credentialEnvNames = [
+        'AZURE_CLIENT_ID',
+        'AZURE_TENANT_ID',
+        'AZURE_CLIENT_SECRET',
+        'AZURE_CLIENT_CERTIFICATE_PATH',
+      ];
+      const savedCredentialEnv = new Map(credentialEnvNames.map(name =>
+        [name, process.env[name]]));
+      try {
+        for (const name of credentialEnvNames) {
+          delete process.env[name];
+        }
+        config.connectString = connectString;
+        const connection = await oracledb.getConnection(config);
+        try {
+          const result = await connection.execute("select 1+1 from dual");
+          assert.strictEqual(result.rows[0][0], 2);
+        } finally {
+          await connection.close();
+        }
+      } finally {
+        for (const [name, value] of savedCredentialEnv) {
+          if (value === undefined) {
+            delete process.env[name];
+          } else {
+            process.env[name] = value;
+          }
+        }
+      }
+    }); // 1.23
   });
 });

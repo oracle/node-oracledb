@@ -91,7 +91,7 @@ class AzureProvider extends base {
     if ((this.paramMap.get("azure_client_certificate_path")))
       tokens.push(new ClientCertificateCredential(this.paramMap.get("azure_tenant_id"), this.paramMap.get("azure_client_id"), this.paramMap.get("azure_client_certificate_path")));
     if ((this.paramMap.get('azure_managed_identity_client_id')))
-      tokens.push(this.paramMap.get('azure_managed_identity_client_id'));
+      tokens.push(new ManagedIdentityCredential(this.paramMap.get('azure_managed_identity_client_id')));
     tokens.push(new EnvironmentCredential());
     const credential = new ChainedTokenCredential(...tokens);
     return credential;
