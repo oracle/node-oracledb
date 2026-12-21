@@ -10,6 +10,8 @@ GTAGS
 oracle_private/specs/*.pdf
 __pycache__/
 doc/build
+.agents
+AGENTS.md
 
 # macOS Ignores
 .DS_Store

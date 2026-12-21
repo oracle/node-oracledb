@@ -1,10 +1,12 @@
+.agents
 .github
-.nycrc
 .gitattributes
 .gitmodules
+.nycrc
 eslint.config.js
 .readthedocs.yaml
 *-ci.yml
+AGENTS.md
 INSTALL.md
 CONTRIBUTING.md
 Makefile
