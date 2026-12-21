@@ -6027,6 +6027,7 @@ Overview of node-oracledb functional tests
     290.6 db Object tests with XML Value type
       290.6.1 Verify XML value and metaData inside object
       290.6.2 Verify null XMLTypeInstance
+      290.6.3 copies an XMLType attribute stored as a CLOB
     290.7 Check cursor close behaviour
       290.7.1 create and delete DB object instance in a loop should not cause cursor leak
 
@@ -6484,6 +6485,7 @@ Overview of node-oracledb functional tests
   313. dbObjectsNested.js
     313.1 Nested DbObjects
       313.1.1 Insert nested DbObject into table + fetch values
+      313.1.2 rebinds a fetched point as an inline object attribute
     313.2 Nested Records
       313.2.1 Works with nested records
     313.3 Nested Collections
@@ -6508,14 +6510,27 @@ Overview of node-oracledb functional tests
       314.1.2 LOB attributes in DbObjects
       314.1.3 preserves LOB access after serialization
       314.1.4 handles empty and null LOB attributes
+      314.1.4.1 handles zero-length CLOB and BLOB attributes
       314.1.5 preserves LOBs with dbObjectAsPojo
       314.1.6 serializes while another operation is queued
       314.1.7 prefetches LOB metadata after pipeline responses
       314.1.8 check scalar timestamp collection element metadata
         314.1.8.1 checks scalar collection element metadata
-  314.2 nested and collection LOB DbObjects
+  314.2 nested and collection DbObjects
     314.2.1 serializes nested LOB DbObjects
     314.2.2 serializes collections of LOB DbObjects
+    314.2.3 copies a DbObject containing a string CLOB attribute
+    314.2.4 copies RAW attributes
+    314.2.5 copies date and timestamp attributes
+    314.2.6 copies a DbObject containing a Lob CLOB attribute
+    314.2.7 writes DbObject LOB attributes and updates length
+    314.2.8 fetches nested DbObjects with LOBs without prior type discovery
+    314.2.9 fetches DbObject LOB metadata across multiple fetches
+    314.2.10 fetches DbObject LOBs through a REF Cursor
+    314.2.11 fetches DbObject LOBs through implicit results
+    314.2.12 prefetches LOBs in DML RETURNING DbObject arrays
+    314.2.13 serializes concurrent execute and DbObject LOB write
+    314.2.14 copies nested values independently when LOBs are null
 
   315. poolMaxLifeTimeSession.js
     315.1 Testing maxLifetimeSession on conn release

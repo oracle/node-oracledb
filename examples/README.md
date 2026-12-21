@@ -80,6 +80,8 @@ File Name                                                 | Description
 [`dbmsoutputgetline.js`](dbmsoutputgetline.js)            | Show fetching DBMS_OUTPUT by binding buffers
 [`dbmsoutputpipe.js`](dbmsoutputpipe.js)                  | Show fetching DBMS_OUTPUT by using a pipelined table
 [`dbobject.js`](dbobject.js)                              | Tests Oracle Database Objects
+[`dbobjectWithLob.js`](dbobjectWithLob.js)                | Shows the use of Oracle database objects with LOB
+[`dbobjectWithLobOutBind.js`](dbobjectWithLobOutBind.js)  | Shows the use of Oracle database objects with LOB in OUT binds
 [`dbobjassocarray.js`](dbobjassocarray.js)                | Tests Associative Array-type dbObjects indexed by integer
 [`deepDataSecurityPool.js`](deepDataSecurityPool.js)      | Tests Deep Data Security feature
 [`demodrop.js`](demodrop.js)                              | Drops the schema objects created by the examples

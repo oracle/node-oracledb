@@ -552,8 +552,6 @@ describe('200. dbObject1.js', () => {
     const lobTable = `NODB_TAB_OBJ_1_LOB_${suffix}`;
 
     before(async function() {
-      if (oracledb.thin) this.skip();
-
       lobConn = await oracledb.getConnection(dbConfig);
       await lobConn.execute(`CREATE OR REPLACE TYPE ${lobType} AS OBJECT (
         name VARCHAR2(30), text_value CLOB, binary_value BLOB)`);
@@ -568,7 +566,6 @@ describe('200. dbObject1.js', () => {
     });
 
     after(async function() {
-      if (oracledb.thin) return;
       await lobConn.execute(`DROP TABLE ${lobTable}`);
       await lobConn.execute(`DROP TYPE ${lobCollectionType}`);
       await lobConn.execute(`DROP TYPE ${lobType}`);
@@ -589,9 +586,10 @@ describe('200. dbObject1.js', () => {
       const obj = result.outBinds.out;
       assert.strictEqual(obj.TEXT_VALUE.length, 10);
       assert.strictEqual(obj.BINARY_VALUE.length, 10);
-      assert.strictEqual(obj.NAME, 'first');
-      assert.strictEqual(await obj.TEXT_VALUE.getData(), 'CLOB value');
-      assert.deepStrictEqual(await obj.BINARY_VALUE.getData(),
+      const pojo = await obj.serialize();
+      assert.strictEqual(pojo.NAME, 'first');
+      assert.strictEqual(pojo.TEXT_VALUE, 'CLOB value');
+      assert.deepStrictEqual(pojo.BINARY_VALUE,
         Buffer.from('BLOB value'));
       await obj.TEXT_VALUE.close();
       await obj.BINARY_VALUE.close();
@@ -692,6 +690,8 @@ describe('200. dbObject1.js', () => {
     });
 
     it('200.2.3.6 binds temporary LOB attributes', async function() {
+      if (oracledb.thin) this.skip();
+
       const objClass = await lobConn.getDbObjectClass(lobType);
       const clob = await lobConn.createLob(oracledb.CLOB);
       const blob = await lobConn.createLob(oracledb.BLOB);
@@ -741,8 +741,10 @@ describe('200. dbObject1.js', () => {
         assert.strictEqual(outObj.length, 2);
         assert.strictEqual(await outObj[0].getData(),
           'first collection CLOB');
+        assert.strictEqual(outObj[0].length, clob1.length);
         assert.strictEqual(await outObj[1].getData(),
           'second collection CLOB');
+        assert.strictEqual(outObj[1].length, clob2.length);
       } finally {
         await clob1.close();
         await clob2.close();

@@ -8,8 +8,11 @@ You can query and insert most Oracle Database objects and collections,
 with some :ref:`limitations <objectlimitations>`.
 
 Both node-oracledb Thin and Thick modes support Oracle Database Objects.
-Node-oracledb Thin mode does not support Oracle Database Objects that contain
-LOBs.
+
+Starting from node-oracledb 26.2.0, Thin mode supports reading and writing
+LOBs in database objects. You can fetch objects that contain LOBs, and provide
+strings for CLOB and NCLOB attributes or Buffers for BLOB attributes when
+binding objects.
 
 .. _objectinsert:
 
@@ -93,6 +96,10 @@ set that are not present in the database object will be ignored.
             SDO_ORDINATES: [ 1, 1, 5, 7 ]
         }
     );
+
+In Thin mode, you can provide a JavaScript string for a CLOB or NCLOB
+attribute, or a Buffer for a BLOB attribute, when creating a DbObject. You can
+then bind the DbObject to insert or update it in the database.
 
 An alternative to instantiating the whole object at once is to set
 individual attributes:
@@ -242,6 +249,31 @@ LOBs will be fetched as :ref:`Lob objects <lobclass>`. The
 :meth:`lob.getData()` method is a convenient way to
 retrieve the data. Note it is an asynchronous method and requires a
 round-trip to the database.
+
+To convert a fetched database object to a plain JavaScript object containing
+all the attribute data, call :meth:`dbObject.serialize()`. Nested DbObjects
+are recursively converted to objects or arrays. LOB attributes are read from
+the database and returned as strings for CLOB and NCLOB values, or as Node.js
+Buffers for BLOB values. Reading LOB data may require database
+:ref:`round-trips <roundtrips>`. For example, if ``object`` is a fetched
+database object with a CLOB attribute named ``TEXT_VALUE`` that contains
+*CLOB value*, serialize it and access the CLOB content as a string:
+
+.. code-block:: javascript
+
+    const data = await object.serialize();
+    console.log(data.TEXT_VALUE);
+
+This prints::
+
+    CLOB value
+
+Node-oracledb Thin mode does not support using JavaScript strings or Buffers
+for LOB attributes when a DbObject is passed to PL/SQL as an IN bind and
+returned as an OUT bind.
+
+See `dbobjectWithLob.js <https://github.com/oracle/node-oracledb/tree/main/
+examples/dbobjectWithLob.js>`__ for a runnable example.
 
 .. _dbobjecttypehandlers:
 

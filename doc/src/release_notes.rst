@@ -19,6 +19,10 @@ node-oracledb `v26.2.0 <https://github.com/oracle/node-oracledb/compare/v26.1.0.
 Common Changes
 ++++++++++++++
 
+#)  Added support for :ref:`fetching LOB content <objectfetch>` when a
+    :ref:`database object <dbobjectclass>` containing LOBs is fetched.
+    See `Issue #1222 <https://github.com/oracle/node-oracledb/issues/1222>`__.
+
 #)  Fixed bug where the Azure token plugin failed to created a
     ``ManagedIdentityCredential`` object when a managed identity client ID is
     configured in the default credential chain.
@@ -41,6 +45,9 @@ Common Changes
 
 Thin Mode Changes
 +++++++++++++++++
+
+#)  Added support for reading and writing  LOBs in
+    :ref:`database object <dbobjectclass>`.
 
 #)  Fixed connection hangs when socket-level interceptors are loaded by
     preserving socket event listeners owned by other libraries. Failed or

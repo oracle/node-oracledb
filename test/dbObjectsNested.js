@@ -101,6 +101,17 @@ describe('313. dbObjectsNested.js', () => {
       assert.strictEqual(result.rows[0][0].NAME, null);
       assert.strictEqual(result.rows[0][0].POINT, null);
     }); // 313.1.1
+
+    it('313.1.2 rebinds a fetched point as an inline object attribute', async () => {
+      const Shape = await connection.getDbObjectClass('SHAPE_TYPE');
+      const result = await connection.execute('SELECT point_type(11, 23) FROM dual');
+      const shape = new Shape({POINT: result.rows[0][0]});
+
+      await connection.execute('INSERT INTO my_shapes VALUES (42, :shape)', {shape});
+      const check = await connection.execute(
+        'SELECT s.shape.point.x, s.shape.point.y FROM my_shapes s WHERE id = 42');
+      assert.deepStrictEqual(check.rows, [[11, 23]]);
+    });
   }); // 313.1
 
   describe('313.2 Nested Records', () => {

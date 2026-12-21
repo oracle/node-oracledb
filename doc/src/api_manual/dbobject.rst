@@ -145,6 +145,22 @@ The properties of a DbObject object are listed below.
 DbObject Methods
 ================
 
+.. method:: dbObject.serialize()
+
+    .. versionadded:: 26.2.0
+
+    Converts a DbObject to a plain JavaScript object or array. Nested
+    DbObjects are converted recursively. LOB attributes are read from the
+    database and returned as Strings for CLOB and NCLOB values, or Buffers for
+    BLOB values.
+
+    This method may perform database :ref:`round-trips <roundtrips>` to read
+    LOB data. It is useful when the complete object, including LOB data, needs
+    to be serialized.
+
+    This method returns a Promise that resolves to the converted value. This
+    resolved value can be passed to Node.js JSON built-in global methods.
+
 .. _dbobjectmethodscolls:
 
 DbObject Methods for Collections
@@ -230,6 +246,16 @@ it is to convert that DbObject to and from a JavaScript object.
 .. method:: dbObject.copy()
 
     Creates a copy of the object and returns it.
+
+    In node-oracledb Thin mode, when a database object containing LOB
+    attributes is copied with :meth:`dbObject.copy()`, the result depends on
+    how the attribute values are represented. For Strings and Buffers, values
+    assigned directly to LOB attributes are copied by value. Changing a value
+    in the copied DbObject does not affect the original object. For LOB
+    objects, the copied DbObject has a separate Lob object that refers to the
+    same underlying LOB. Changes to the LOB contents through either Lob object
+    can be read through the other. Reassigning a LOB attribute in one DbObject
+    does not change the corresponding attribute in the other.
 
     .. versionadded:: 6.8
 

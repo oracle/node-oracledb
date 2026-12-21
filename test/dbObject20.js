@@ -1397,6 +1397,8 @@ describe('290. dbObject20.js', () => {
       const result = await conn.execute(sql);
       assert.strictEqual(JSON.stringify(result.rows[0][0]), JSON.stringify(expectedData));
 
+      assert.strictEqual(result.rows[0][0].copy().XMLDATA, testXMLData);
+
       // Validate metadata.
       const xmlObjClass = result.metaData[0];
       const pInObj = new xmlObjClass.dbTypeClass();
@@ -1415,12 +1417,44 @@ describe('290. dbObject20.js', () => {
       const result = await conn.execute(sql);
       assert.strictEqual(JSON.stringify(result.rows[0][0]), JSON.stringify(expectedData));
 
+      assert.strictEqual(result.rows[0][0].copy().XMLDATA, null);
+
       // Validate metadata.
       const xmlObjClass = result.metaData[0];
       const pInObj = new xmlObjClass.dbTypeClass();
       assert.strictEqual(pInObj.attributes.XMLDATA.type, oracledb.DB_TYPE_XMLTYPE);
       assert.strictEqual(pInObj.attributes.ID.type, oracledb.DB_TYPE_NUMBER);
       assert.strictEqual(pInObj.attributes.NAME.type, oracledb.DB_TYPE_VARCHAR);
+    });
+
+    it('290.6.3 copies an XMLType attribute stored as a CLOB', async function() {
+      if (dbConfig.test.isCloudService) {
+        this.skip();  // XMLType storage as CLOB is unavailable on ADB.
+      }
+      const table = 'NODB_XML_LOB_COPY_TAB';
+      await conn.execute(`CREATE TABLE ${table} (doc SYS.XMLTYPE)
+        XMLTYPE doc STORE AS CLOB`);
+      try {
+        const xml = '<doc>' + 'x'.repeat(65536) + '</doc>';
+        await conn.execute(`INSERT INTO ${table} VALUES (SYS.XMLTYPE(:xml))`,
+          {xml: {type: oracledb.CLOB, val: xml}});
+        const result = await conn.execute(
+          `SELECT ${TYPE1}(1, t.doc, 'XML') FROM ${table} t`);
+        const obj = result.rows[0][0];
+        const lob = obj.XMLDATA;
+        assert.ok(lob instanceof oracledb.Lob);
+        try {
+          const copiedLob = obj.copy().XMLDATA;
+          assert.strictEqual(copiedLob.length, xml.length);
+          assert.ok(copiedLob.chunkSize > 0);
+          assert.strictEqual(copiedLob.chunkSize, lob.chunkSize);
+          assert.strictEqual(await copiedLob.getData(), xml);
+        } finally {
+          await lob.close();
+        }
+      } finally {
+        await conn.execute(`DROP TABLE ${table} PURGE`);
+      }
     });
   });
 
