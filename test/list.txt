@@ -6871,6 +6871,9 @@ Overview of node-oracledb functional tests
       324.7.3 reuses the connection after a fallback fetch fails
       324.7.4 preserves fetchAll errors when statement caching is disabled
       324.7.5 preserves fetchOne and fetchMany errors in true pipelining
+    324.8 temporary LOB queuing and cleanup
+      324.8.1 frees earlier temporary LOBs after preparation aborts
+      324.8.2 frees temporary LOBs from the operation that fails preparation
 
   325. sqlAssert.js
     325.1 enquotes literals

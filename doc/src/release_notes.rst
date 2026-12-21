@@ -73,6 +73,9 @@ Thin Mode Changes
 #)  Fixed issue where :meth:`resultset.getRows()` sometimes returns more rows
     than requested when fetching from a REF CURSOR.
 
+#)  Optimized memory management when using temporary LOBs in
+    :ref:`pipelining <pipelining>`.
+
 Thick Mode Changes
 ++++++++++++++++++
 

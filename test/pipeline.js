@@ -2474,4 +2474,68 @@ describe('324. pipeline.js', function() {
       }
     }); // 324.7.5
   }); // 324.7
+
+  describe('324.8 temporary LOB queuing and cleanup', function() {
+    it('324.8.1 frees earlier temporary LOBs after preparation aborts', async function() {
+      if (!supportsPipelining) this.skip();
+      const conn = await oracledb.getConnection(dbConfig);
+      try {
+        const sql = `SELECT NVL(SUM(cache_lobs + nocache_lobs), 0)
+          FROM v$temporary_lobs
+          WHERE sid = SYS_CONTEXT('USERENV', 'SID')`;
+        const before = await conn.execute(sql);
+        for (let i = 0; i < 3; i++) {
+          const pipeline = new oracledb.Pipeline();
+          pipeline.addFetchOne('SELECT DBMS_LOB.GETLENGTH(:value) FROM dual', {
+            value: {type: oracledb.CLOB, val: 'pipeline cleanup'}
+          });
+          pipeline.addCommit();
+          pipeline.addExecute(null);
+          await assert.rejects(() => conn.runPipeline(pipeline), /NJS-005:/);
+
+          // The next request flushes deferred temporary LOB frees.
+          const after = await conn.execute(sql);
+          assert.deepStrictEqual(after.rows, before.rows);
+        }
+      } finally {
+        await conn.close();
+      }
+    });
+
+    it('324.8.2 frees temporary LOBs from the operation that fails preparation', async function() {
+      if (!supportsPipelining) this.skip();
+      const conn = await oracledb.getConnection(dbConfig);
+      try {
+        const sql = `SELECT NVL(SUM(cache_lobs + nocache_lobs), 0)
+          FROM v$temporary_lobs
+          WHERE sid = SYS_CONTEXT('USERENV', 'SID')`;
+        const before = await conn.execute(sql);
+        for (const type of [oracledb.CLOB, oracledb.BLOB]) {
+          for (const continueOnError of [false, true]) {
+            const pipeline = new oracledb.Pipeline();
+
+            // The nonempty LOB is created before its bind name is checked.
+            pipeline.addFetchOne('SELECT DBMS_LOB.GETLENGTH(:value) FROM dual', {
+              wrongName: {type, val: type === oracledb.CLOB ?
+                'pipeline cleanup' : Buffer.from('pipeline cleanup')}
+            });
+            pipeline.addFetchOne('SELECT 42 FROM dual');
+            if (continueOnError) {
+              const results = await conn.runPipeline(pipeline, true);
+              assert.strictEqual(results[0].error.code, 'NJS-097');
+              assert.deepStrictEqual(results[1].rows, [[42]]);
+            } else {
+              await assert.rejects(() => conn.runPipeline(pipeline), /NJS-097:/);
+            }
+
+            // The next request flushes deferred temporary LOB frees.
+            const after = await conn.execute(sql);
+            assert.deepStrictEqual(after.rows, before.rows);
+          }
+        }
+      } finally {
+        await conn.close();
+      }
+    });
+  }); // 324.8
 });
