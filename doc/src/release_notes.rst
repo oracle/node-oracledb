@@ -23,6 +23,9 @@ Common Changes
     ``ManagedIdentityCredential`` object when a managed identity client ID is
     configured in the default credential chain.
 
+#)  Fixed issue with connection pool accounting when a session callback fails
+    during the  :meth:`pool.getConnection()` call.
+
 Thin Mode Changes
 +++++++++++++++++
 

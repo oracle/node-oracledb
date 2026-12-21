@@ -546,6 +546,7 @@ async function dropTable() {
         /ORA-12705/ //ORA-12705: Cannot access NLS data files or invalid environment specified
       );
       assert.strictEqual(pool.connectionsOpen, 0);
+      assert.strictEqual(pool.connectionsInUse, 0);
       assert.strictEqual(callbackRequestedTag, tagBad);
       assert.strictEqual(callbackActualTag, '');
     });
@@ -562,6 +563,7 @@ async function dropTable() {
         /ORA-12705/ //ORA-12705: Cannot access NLS data files or invalid environment specified
       );
       assert.strictEqual(pool.connectionsOpen, 0);
+      assert.strictEqual(pool.connectionsInUse, 0);
       assert.strictEqual(callbackRequestedTag, tagBad);
       assert.strictEqual(callbackActualTag, '');
     });
@@ -785,7 +787,7 @@ async function dropTable() {
       await conn.close();
     });
 
-    it.skip('184.3.3 Closing randomly tagged connection triggers error ORA-24488', async function() {
+    it('184.3.3 Closing randomly tagged connection triggers error ORA-24488', async function() {
       pool = await oracledb.createPool({
         ...dbConfig,
         sessionCallback: tagFixup,
