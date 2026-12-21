@@ -545,9 +545,11 @@ describe('200. dbObject1.js', () => {
     }); // 200.2.2
   });
 
-  describe('200.2.3 OUT bind DbObject with LOB attributes', function() {
+  describe('200.2.3 bind DbObject with LOB attributes', function() {
     let lobConn;
     const lobType = `NODB_TYP_OBJ_1_LOB_${suffix}`;
+    const lobCollectionType = `NODB_TYP_COLL_1_LOB_${suffix}`;
+    const lobTable = `NODB_TAB_OBJ_1_LOB_${suffix}`;
 
     before(async function() {
       if (oracledb.thin) this.skip();
@@ -555,10 +557,20 @@ describe('200. dbObject1.js', () => {
       lobConn = await oracledb.getConnection(dbConfig);
       await lobConn.execute(`CREATE OR REPLACE TYPE ${lobType} AS OBJECT (
         name VARCHAR2(30), text_value CLOB, binary_value BLOB)`);
+      await lobConn.execute(`CREATE OR REPLACE TYPE ${lobCollectionType}
+        AS TABLE OF CLOB`);
+      await lobConn.execute(`CREATE TABLE ${lobTable} (
+        id NUMBER PRIMARY KEY, obj ${lobType})`);
+      await lobConn.execute(`INSERT INTO ${lobTable} VALUES (1,
+        ${lobType}('persistent', TO_CLOB('persistent CLOB'),
+          TO_BLOB(UTL_RAW.CAST_TO_RAW('persistent BLOB'))))`);
+      await lobConn.commit();
     });
 
     after(async function() {
       if (oracledb.thin) return;
+      await lobConn.execute(`DROP TABLE ${lobTable}`);
+      await lobConn.execute(`DROP TYPE ${lobCollectionType}`);
       await lobConn.execute(`DROP TYPE ${lobType}`);
       await lobConn.close();
     });
@@ -577,15 +589,16 @@ describe('200. dbObject1.js', () => {
       const obj = result.outBinds.out;
       assert.strictEqual(obj.TEXT_VALUE.length, 10);
       assert.strictEqual(obj.BINARY_VALUE.length, 10);
-      const clobData = await obj.TEXT_VALUE.getData();
-      const blobData = await obj.BINARY_VALUE.getData();
       assert.strictEqual(obj.NAME, 'first');
-      assert.strictEqual(clobData, 'CLOB value');
-      assert.deepStrictEqual(blobData, Buffer.from('BLOB value'));
+      assert.strictEqual(await obj.TEXT_VALUE.getData(), 'CLOB value');
+      assert.deepStrictEqual(await obj.BINARY_VALUE.getData(),
+        Buffer.from('BLOB value'));
+      await obj.TEXT_VALUE.close();
+      await obj.BINARY_VALUE.close();
     });
 
     it('200.2.3.2 returns the fetched LOB length from internal metadata',
-      async () => {
+      async function() {
         const objClass = await lobConn.getDbObjectClass(lobType);
         const result = await lobConn.execute(`
           BEGIN
@@ -600,9 +613,11 @@ describe('200. dbObject1.js', () => {
         assert.strictEqual(obj.TEXT_VALUE.length, 10);
         assert.strictEqual(obj.TEXT_VALUE.chunkSize,
           obj.TEXT_VALUE.pieceSize);
+        await obj.TEXT_VALUE.close();
+        await obj.BINARY_VALUE.close();
       });
 
-    it('200.2.3.3 accepts direct JavaScript values for LOB attributes',
+    it('200.2.3.3 accepts direct JavaScript values for persistent LOB attributes',
       async function() {
         const objClass = await lobConn.getDbObjectClass(lobType);
         const obj = new objClass({
@@ -610,19 +625,73 @@ describe('200. dbObject1.js', () => {
           TEXT_VALUE: 'CLOB value',
           BINARY_VALUE: Buffer.from('BLOB value')
         });
-        const result = await lobConn.execute('BEGIN :out := :in; END;', {
-          in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
-          out: {dir: oracledb.BIND_OUT, type: objClass}
+        await lobConn.execute(`INSERT INTO ${lobTable} VALUES (2, :obj)`, {
+          obj: {dir: oracledb.BIND_IN, type: objClass, val: obj}
         });
-        const outObj = result.outBinds.out;
+        await lobConn.commit();
+        const result = await lobConn.execute(
+          `SELECT obj FROM ${lobTable} WHERE id = 2`);
+        const outObj = result.rows[0][0];
         assert.strictEqual(await outObj.TEXT_VALUE.getData(), 'CLOB value');
         assert.deepStrictEqual(await outObj.BINARY_VALUE.getData(),
           Buffer.from('BLOB value'));
       });
 
-    it.skip('200.2.3.4 binds temporary LOB attributes', async function() {
-      // Implementation pending
+    it('200.2.3.4 accepts direct JavaScript values for temp LOB attributes',
+      async function() {
+        if (oracledb.thin) this.skip();
 
+        const objClass = await lobConn.getDbObjectClass(lobType);
+        const obj = new objClass({
+          NAME: 'first',
+          TEXT_VALUE: 'CLOB value',
+          BINARY_VALUE: Buffer.from('BLOB value')
+        });
+        let outObj;
+        try {
+          const result = await lobConn.execute('BEGIN :out := :in; END;', {
+            in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
+            out: {dir: oracledb.BIND_OUT, type: objClass}
+          });
+          outObj = result.outBinds.out;
+          assert.strictEqual(await outObj.TEXT_VALUE.getData(), 'CLOB value');
+          assert.deepStrictEqual(await outObj.BINARY_VALUE.getData(),
+            Buffer.from('BLOB value'));
+        } finally {
+          if (outObj) {
+            await outObj.TEXT_VALUE.close();
+            await outObj.BINARY_VALUE.close();
+          }
+        }
+      });
+
+    it('200.2.3.5 binds persistent LOB attributes', async function() {
+      const objClass = await lobConn.getDbObjectClass(lobType);
+      const clob = await lobConn.createLob(oracledb.CLOB);
+      const blob = await lobConn.createLob(oracledb.BLOB);
+      try {
+        await clob.setData('persistent CLOB');
+        await blob.setData(Buffer.from('persistent BLOB'));
+        const obj = new objClass({
+          NAME: 'persistent', TEXT_VALUE: clob, BINARY_VALUE: blob
+        });
+        await lobConn.execute(`INSERT INTO ${lobTable} VALUES (3, :obj)`, {
+          obj: {dir: oracledb.BIND_IN, type: objClass, val: obj}
+        });
+        await lobConn.commit();
+        const result = await lobConn.execute(
+          `SELECT obj FROM ${lobTable} WHERE id = 3`);
+        const pojo = await result.rows[0][0].toJSON();
+        assert.strictEqual(await pojo.TEXT_VALUE.getData(), 'persistent CLOB');
+        assert.deepStrictEqual(await pojo.BINARY_VALUE.getData(),
+          Buffer.from('persistent BLOB'));
+      } finally {
+        await clob.close();
+        await blob.close();
+      }
+    });
+
+    it('200.2.3.6 binds temporary LOB attributes', async function() {
       const objClass = await lobConn.getDbObjectClass(lobType);
       const clob = await lobConn.createLob(oracledb.CLOB);
       const blob = await lobConn.createLob(oracledb.BLOB);
@@ -636,15 +705,106 @@ describe('200. dbObject1.js', () => {
           in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
           out: {dir: oracledb.BIND_OUT, type: objClass}
         });
-        const pojo = await result.outBinds.out.serialize();
-        assert.strictEqual(pojo.TEXT_VALUE, 'temporary CLOB');
-        assert.deepStrictEqual(pojo.BINARY_VALUE,
+        const pojo = result.outBinds.out.toJSON();
+        assert.strictEqual(await pojo.TEXT_VALUE.getData(), 'temporary CLOB');
+        assert.deepStrictEqual(await pojo.BINARY_VALUE.getData(),
           Buffer.from('temporary BLOB'));
       } finally {
         await clob.close();
         await blob.close();
       }
     });
+
+    it('200.2.3.7 rejects invalid LOB attribute values', async function() {
+      const objClass = await lobConn.getDbObjectClass(lobType);
+      assert.throws(() => new objClass({
+        NAME: 'invalid', TEXT_VALUE: 42
+      }), /NJS-134:/);
+      assert.throws(() => new objClass({
+        NAME: 'invalid', BINARY_VALUE: 'not a BLOB'
+      }), /NJS-134:/);
+    });
+
+    it('200.2.3.8 binds collection of LOBs', async function() {
+      const objClass = await lobConn.getDbObjectClass(lobCollectionType);
+      const clob1 = await lobConn.createLob(oracledb.CLOB);
+      const clob2 = await lobConn.createLob(oracledb.CLOB);
+      try {
+        await clob1.setData('first collection CLOB');
+        await clob2.setData('second collection CLOB');
+        const obj = new objClass([clob1, clob2]);
+        const result = await lobConn.execute('BEGIN :out := :in; END;', {
+          in: {dir: oracledb.BIND_IN, type: objClass, val: obj},
+          out: {dir: oracledb.BIND_OUT, type: objClass}
+        });
+        const outObj = result.outBinds.out;
+        assert.strictEqual(outObj.length, 2);
+        assert.strictEqual(await outObj[0].getData(),
+          'first collection CLOB');
+        assert.strictEqual(await outObj[1].getData(),
+          'second collection CLOB');
+      } finally {
+        await clob1.close();
+        await clob2.close();
+      }
+    });
+
+    it('200.2.3.9 binds object containing persistent LOBs', async function() {
+      const objClass = await lobConn.getDbObjectClass(lobType);
+      const result = await lobConn.execute(
+        `SELECT obj FROM ${lobTable} WHERE id = 1`);
+      const obj = result.rows[0][0];
+      assert.strictEqual(await obj.TEXT_VALUE.getData(), 'persistent CLOB');
+      assert.deepStrictEqual(await obj.BINARY_VALUE.getData(),
+        Buffer.from('persistent BLOB'));
+
+      await lobConn.execute(`UPDATE ${lobTable} SET obj = :obj WHERE id = 1`, {
+        obj: {dir: oracledb.BIND_IN, type: objClass, val: obj}
+      });
+      await lobConn.commit();
+
+      const verify = await lobConn.execute(
+        `SELECT obj FROM ${lobTable} WHERE id = 1`);
+      const verifyObj = verify.rows[0][0];
+      assert.strictEqual(await verifyObj.TEXT_VALUE.getData(),
+        'persistent CLOB');
+      assert.deepStrictEqual(await verifyObj.BINARY_VALUE.getData(),
+        Buffer.from('persistent BLOB'));
+    });
+
+    it('200.2.3.10 binds object with LOBs using BIND_IN and BIND_OUT',
+      async function() {
+        const objClass = await lobConn.getDbObjectClass(lobType);
+        const clob = await lobConn.createLob(oracledb.CLOB);
+        const blob = await lobConn.createLob(oracledb.BLOB);
+        let outObj;
+        try {
+          await clob.setData('BIND_IN CLOB');
+          await blob.setData(Buffer.from('BIND_IN BLOB'));
+          const obj = new objClass({
+            NAME: 'bind directions', TEXT_VALUE: clob, BINARY_VALUE: blob
+          });
+          const result = await lobConn.execute(`BEGIN
+            INSERT INTO ${lobTable} VALUES (4, :in_obj);
+            SELECT obj INTO :out_obj FROM ${lobTable} WHERE id = 4;
+          END;`, {
+            in_obj: {dir: oracledb.BIND_IN, type: objClass, val: obj},
+            out_obj: {dir: oracledb.BIND_OUT, type: objClass}
+          });
+          outObj = result.outBinds.out_obj;
+          assert.strictEqual(await outObj.TEXT_VALUE.getData(),
+            'BIND_IN CLOB');
+          assert.deepStrictEqual(await outObj.BINARY_VALUE.getData(),
+            Buffer.from('BIND_IN BLOB'));
+        } finally {
+          if (outObj) {
+            await outObj.TEXT_VALUE.close();
+            await outObj.BINARY_VALUE.close();
+          }
+          await clob.close();
+          await blob.close();
+        }
+      });
   });
 
   describe('200.3 Binary Float property', function() {

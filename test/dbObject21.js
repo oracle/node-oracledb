@@ -387,4 +387,55 @@ describe('314. dbObject21.js', function() {
     }); // 314.1.8
 
   }); // 314.1
+
+  describe('314.2 nested and collection LOB DbObjects', function() {
+    const nestedTypeName = 'NODB_LOB_NESTED_OBJ';
+    const parentTypeName = 'NODB_LOB_PARENT_OBJ';
+    const collectionTypeName = 'NODB_LOB_OBJ_COLL';
+    let nestedConnection;
+
+    before(async function() {
+      if (oracledb.thin) this.skip();
+
+      nestedConnection = await oracledb.getConnection(dbConfig);
+      await nestedConnection.execute(`CREATE OR REPLACE TYPE ${nestedTypeName} AS
+        OBJECT (VALUE_TEXT CLOB)`);
+      await nestedConnection.execute(`CREATE OR REPLACE TYPE ${parentTypeName} AS
+        OBJECT (CHILD ${nestedTypeName})`);
+      await nestedConnection.execute(`CREATE OR REPLACE TYPE ${collectionTypeName} AS
+        TABLE OF ${nestedTypeName}`);
+    });
+
+    after(async function() {
+      if (oracledb.thin) return;
+
+      await nestedConnection.execute(`DROP TYPE ${collectionTypeName}`);
+      await nestedConnection.execute(`DROP TYPE ${parentTypeName}`);
+      await nestedConnection.execute(`DROP TYPE ${nestedTypeName}`);
+      await nestedConnection.close();
+    });
+
+    it('314.2.1 serializes nested LOB DbObjects', async function() {
+      const result = await nestedConnection.execute(`
+        SELECT ${parentTypeName}(
+          ${nestedTypeName}(TO_CLOB('nested value'))) FROM dual`);
+      assert.deepStrictEqual(
+        await result.rows[0][0].CHILD.VALUE_TEXT.getData(), 'nested value'
+      );
+    });
+
+    it('314.2.2 serializes collections of LOB DbObjects', async function() {
+      const result = await nestedConnection.execute(`
+        SELECT ${collectionTypeName}(
+          ${nestedTypeName}(TO_CLOB('first value')),
+          ${nestedTypeName}(TO_CLOB('second value'))) FROM dual`);
+      const coll = result.rows[0][0];
+      assert.deepStrictEqual([
+        await coll[0].VALUE_TEXT.getData(),
+        await coll[1].VALUE_TEXT.getData()], [
+        'first value',
+        'second value'
+      ]);
+    });
+  }); // 314.2
 });

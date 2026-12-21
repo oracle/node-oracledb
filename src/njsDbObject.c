@@ -1,4 +1,4 @@
-// Copyright (c) 2019, 2025, Oracle and/or its affiliates.
+// Copyright (c) 2019, 2026, Oracle and/or its affiliates.
 
 //-----------------------------------------------------------------------------
 //
@@ -725,6 +725,7 @@ static bool njsDbObject_transformToOracle(njsDbObject *obj, napi_env env,
     napi_value numStr;
     napi_valuetype valueType;
     njsDbObject *valueObj;
+    njsLob *lob;
     bool check, tempBool;
     void *bufferData;
     size_t length;
@@ -794,6 +795,21 @@ static bool njsDbObject_transformToOracle(njsDbObject *obj, napi_env env,
                         &bufferData, &length))
                 dpiData_setBytes(data, bufferData, (uint32_t) length);
                 *nativeTypeNum = DPI_NATIVE_TYPE_BYTES;
+                return true;
+            }
+
+            // handle LOBs
+            NJS_CHECK_NAPI(env, napi_get_reference_value(env,
+                    globals->jsLobConstructor, &constructor))
+            NJS_CHECK_NAPI(env, napi_instanceof(env, value, constructor,
+                    &check))
+            if (check) {
+                NJS_CHECK_NAPI(env, napi_unwrap(env, value,
+                        (void**) &lob))
+                if (!lob->handle)
+                    return njsUtils_genericThrowError(env, __FILE__, __LINE__);
+                data->value.asLOB = lob->handle;
+                *nativeTypeNum = DPI_NATIVE_TYPE_LOB;
                 return true;
             }
 

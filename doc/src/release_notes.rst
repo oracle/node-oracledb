@@ -37,6 +37,12 @@ Thin Mode Changes
 #)  Fixed issue where :meth:`resultset.getRows()` sometimes returns more rows
     than requested when fetching from a REF CURSOR.
 
+Thick Mode Changes
+++++++++++++++++++
+
+#)  Fixed issue where :ref:`database object <dbobjectclass>` binds rejected
+    LOB instances used for corresponding database object attributes.
+
 node-oracledb `v26.1.0 <https://github.com/oracle/node-oracledb/compare/v26.0.0...v26.1.0>`__ (30 Nov 2026)
 -----------------------------------------------------------------------------------------------------------
 

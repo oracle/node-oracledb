@@ -4742,11 +4742,17 @@ Overview of node-oracledb functional tests
     200.2 Number property with Precision
       200.2.1 using small Precision
       200.2.2 using Large Precision
-      200.2.3 OUT bind DbObject with LOB attributes
+      200.2.3 bind DbObject with LOB attributes
         200.2.3.1 serializes LOB attributes in an OUT bind
         200.2.3.2 returns the fetched LOB length from internal metadata
-        200.2.3.3 accepts direct JavaScript values for LOB attributes
-        200.2.3.4 binds temporary LOB attributes
+        200.2.3.3 accepts direct JavaScript values for persistent LOB attributes
+        200.2.3.4 accepts direct JavaScript values for temp LOB attributes
+        200.2.3.5 binds persistent LOB attributes
+        200.2.3.6 binds temporary LOB attributes
+        200.2.3.7 rejects invalid LOB attribute values
+        200.2.3.8 binds collection of LOBs
+        200.2.3.9 binds object containing persistent LOBs
+        200.2.3.10 binds object with LOBs using BIND_IN and BIND_OUT
 
     200.3 Binary Float property
       200.3.1 insert an object with a positive float value
@@ -6499,6 +6505,9 @@ Overview of node-oracledb functional tests
       314.1.7 prefetches LOB metadata after pipeline responses
       314.1.8 check scalar timestamp collection element metadata
         314.1.8.1 checks scalar collection element metadata
+  314.2 nested and collection LOB DbObjects
+    314.2.1 serializes nested LOB DbObjects
+    314.2.2 serializes collections of LOB DbObjects
 
   315. poolMaxLifeTimeSession.js
     315.1 Testing maxLifetimeSession on conn release
