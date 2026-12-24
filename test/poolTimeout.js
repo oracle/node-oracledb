@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, 2023, Oracle and/or its affiliates. */
+/* Copyright (c) 2015, 2026, Oracle and/or its affiliates. */
 
 /******************************************************************************
  *
@@ -54,7 +54,7 @@ describe('269. Pool Timeout', function() {
         poolTimeout: 0,
         homogeneous: true
       });
-      assert.ok(pool);
+      assert(pool);
       conn1 = await pool.getConnection();
       assert.deepStrictEqual(pool.connectionsOpen, 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
@@ -69,12 +69,12 @@ describe('269. Pool Timeout', function() {
       conn3 = await pool.getConnection();
       assert.deepStrictEqual(pool.connectionsOpen, 2);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
-      if (conn3)
-        await conn3.close();
     } catch (err) {
       assert.deepStrictEqual(err, {});
     } finally {
       try {
+        if (conn3)
+          await conn3.close();
         if (pool)
           await pool.close(0);
         pool = null;
@@ -95,7 +95,7 @@ describe('269. Pool Timeout', function() {
         poolTimeout: 1,
         homogeneous: true
       });
-      assert.ok(pool);
+      assert(pool);
       conn1 = await pool.getConnection();
       assert.deepStrictEqual(pool.connectionsOpen, 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
@@ -110,12 +110,12 @@ describe('269. Pool Timeout', function() {
       await testUtil.checkAndWait(100, 50, () => pool.connectionsOpen === 1);
       assert.deepStrictEqual(pool.connectionsOpen, 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
-      if (conn3)
-        await conn3.close();
     } catch (err) {
       assert.deepStrictEqual(err, {});
     } finally {
       try {
+        if (conn3)
+          await conn3.close();
         if (pool)
           await pool.close(0);
         pool = null;
@@ -136,7 +136,7 @@ describe('269. Pool Timeout', function() {
         poolTimeout: 1,
         homogeneous: true
       });
-      assert.ok(pool);
+      assert(pool);
       conn1 = await pool.getConnection();
       assert.deepStrictEqual(pool.connectionsOpen, 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
@@ -151,12 +151,12 @@ describe('269. Pool Timeout', function() {
       await testUtil.checkAndWait(100, 50, () => pool.connectionsOpen === 1);
       assert.deepStrictEqual(pool.connectionsOpen, 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
-      if (conn3)
-        await conn3.close();
     } catch (err) {
       assert.deepStrictEqual(err, {});
     } finally {
       try {
+        if (conn3)
+          await conn3.close();
         if (pool)
           await pool.close(0);
         pool = null;
@@ -176,7 +176,7 @@ describe('269. Pool Timeout', function() {
         poolPingInterval: 90,
         homogeneous: true
       });
-      assert.ok(pool);
+      assert(pool);
 
       conn1 = await pool.getConnection();
       assert.deepStrictEqual(pool.connectionsOpen, 1);
@@ -193,12 +193,12 @@ describe('269. Pool Timeout', function() {
       conn3 = await pool.getConnection();
       await testUtil.checkAndWait(100, 700, () => pool.connectionsOpen === 1);
       assert.deepStrictEqual(pool.connectionsInUse, 1);
-      if (conn3)
-        await conn3.close();
     } catch (err) {
       assert.deepStrictEqual(err, {});
     } finally {
       try {
+        if (conn3)
+          await conn3.close();
         if (pool)
           await pool.close(0);
         pool = null;

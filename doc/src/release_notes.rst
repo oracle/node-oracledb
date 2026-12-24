@@ -13,7 +13,7 @@ that impact both Thin and Thick modes ('Common'), the changes that
 affect Thin mode (the default runtime behavior of node-oracledb from 6.0.0),
 and the changes that affect the optional :ref:`Thick Mode <enablingthick>`.
 
-node-oracledb `v26.2.0 <https://github.com/oracle/node-oracledb/compare/v26.1.0...v26.2.0>`__ (TBD)
+node-oracledb `v26.2.0 <https://github.com/oracle/node-oracledb/compare/v26.1.0...v26.2.0>`__ (24 Dec 2026)
 -----------------------------------------------------------------------------------------------------------
 
 Common Changes
@@ -23,7 +23,7 @@ Common Changes
     :ref:`database object <dbobjectclass>` containing LOBs is fetched.
     See `Issue #1222 <https://github.com/oracle/node-oracledb/issues/1222>`__.
 
-#)  Fixed cursor cleanup when a stream returned by
+#)  Fixed cursor cleanup when a ``queryStream`` object returned by
     :meth:`connection.queryStream()` or :meth:`resultset.toQueryStream()` is
     destroyed before initialization completes. Repeated early cancellation
     could exhaust the database session's open cursor limit.

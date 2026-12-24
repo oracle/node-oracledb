@@ -57,27 +57,36 @@ describe('330. cqn.js', function() {
   function createNotificationTracker(expectedCount, verifyMessage,
     timeoutMs = notificationTimeout) {
     const messages = [];
-    let settled = false;
+    let settled = false, timeout;
     let resolveWait, rejectWait;
     const wait = new Promise((resolve, reject) => {
       resolveWait = resolve;
       rejectWait = reject;
     });
-    const timeout = setTimeout(() => {
+    // A callback can fail during commit, before the test awaits the promise.
+    // Handle early rejection while preserving the original promise for wait().
+    wait.catch(() => {});
+
+    function fail(err) {
       if (!settled) {
         settled = true;
-        const message = `Timed out waiting for ${expectedCount} CQN `
-          + `notification(s); received ${messages.length}`;
-        rejectWait(new Error(message));
+        clearTimeout(timeout);
+        rejectWait(err);
       }
-    }, timeoutMs);
+    }
 
     return {
+      fail,
       callback(message) {
         if (settled) {
           return;
         }
-        verifyMessage(message, messages.length);
+        try {
+          verifyMessage(message, messages.length);
+        } catch (err) {
+          fail(err);
+          return;
+        }
         messages.push(message);
         if (messages.length === expectedCount) {
           settled = true;
@@ -86,6 +95,12 @@ describe('330. cqn.js', function() {
         }
       },
       wait() {
+        if (!settled && !timeout) {
+          timeout = setTimeout(() => {
+            fail(new Error(`Timed out waiting for ${expectedCount} CQN `
+              + `notification(s); received ${messages.length}`));
+          }, timeoutMs);
+        }
         return wait;
       }
     };
@@ -366,42 +381,47 @@ describe('330. cqn.js', function() {
         tableNames.add(message.queries[0].tables[0].name);
       });
 
-      await conn.execute(testsUtil.sqlCreateTable(tableOne,
-        `CREATE TABLE ${tableOne} (k NUMBER)`));
-      await conn.execute(testsUtil.sqlCreateTable(tableTwo,
-        `CREATE TABLE ${tableTwo} (k NUMBER)`));
-      const firstResult = await subscribeWithDefaults(subName, {
-        callback: notifications.callback,
-        sql: `SELECT * FROM ${tableOne}`,
-        timeout: 20,
-        qos: oracledb.SUBSCR_QOS_QUERY
-      });
-      isSubscribed = true;
-      const secondResult = await subscribeWithDefaults(subName, {
-        callback: function() {
-          assert.fail('the original callback must be reused');
-        },
-        sql: `SELECT * FROM ${tableTwo}`,
-        timeout: 1,
-        qos: oracledb.SUBSCR_QOS_ROWIDS
-      });
-      assert.strictEqual(secondResult.regId, firstResult.regId);
-      await testsUtil.sleep(500);
+      try {
+        await conn.execute(testsUtil.sqlCreateTable(tableOne,
+          `CREATE TABLE ${tableOne} (k NUMBER)`));
+        await conn.execute(testsUtil.sqlCreateTable(tableTwo,
+          `CREATE TABLE ${tableTwo} (k NUMBER)`));
+        const firstResult = await subscribeWithDefaults(subName, {
+          callback: notifications.callback,
+          sql: `SELECT * FROM ${tableOne}`,
+          timeout: 20,
+          qos: oracledb.SUBSCR_QOS_QUERY
+        });
+        isSubscribed = true;
+        const secondResult = await subscribeWithDefaults(subName, {
+          callback: function() {
+            notifications.fail(new Error('the original callback must be reused'));
+          },
+          sql: `SELECT * FROM ${tableTwo}`,
+          timeout: 1,
+          qos: oracledb.SUBSCR_QOS_ROWIDS
+        });
+        assert.strictEqual(secondResult.regId, firstResult.regId);
+        await testsUtil.sleep(500);
 
-      await conn.execute(`INSERT INTO ${tableOne} VALUES (1)`);
-      await conn.commit();
-      await conn.execute(`INSERT INTO ${tableTwo} VALUES (1)`);
-      await conn.commit();
-      await notifications.wait();
-      assert.deepStrictEqual(tableNames, new Set([
-        `${dbConfig.user}.${tableOne}`.toUpperCase(),
-        `${dbConfig.user}.${tableTwo}`.toUpperCase()
-      ]));
-      if (isSubscribed) {
-        await conn.unsubscribe(subName);
+        await conn.execute(`INSERT INTO ${tableOne} VALUES (1)`);
+        await conn.commit();
+        await conn.execute(`INSERT INTO ${tableTwo} VALUES (1)`);
+        await conn.commit();
+        await notifications.wait();
+        assert.deepStrictEqual(tableNames, new Set([
+          `${dbConfig.user}.${tableOne}`.toUpperCase(),
+          `${dbConfig.user}.${tableTwo}`.toUpperCase()
+        ]));
+      } finally {
+        try {
+          if (isSubscribed)
+            await conn.unsubscribe(subName);
+        } finally {
+          await testsUtil.dropTable(conn, tableOne);
+          await testsUtil.dropTable(conn, tableTwo);
+        }
       }
-      await testsUtil.dropTable(conn, tableOne);
-      await testsUtil.dropTable(conn, tableTwo);
     }); // 330.7
 
   it('330.8 requires client-initiated CQN in Thin mode', async function() {
