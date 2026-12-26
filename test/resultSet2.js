@@ -157,6 +157,19 @@ describe('55. resultSet2.js', function() {
       assert.strictEqual(accessCount, (100 / (numRows + 1)) * 2);
     });
 
+    it('55.3.3 getRows() returns all remaining rows after getRow()', async function() {
+      const result = await connection.execute(
+        "SELECT employees_id FROM nodb_rs2_emp ORDER BY employees_id",
+        [],
+        { resultSet: true, fetchArraySize: 7, outFormat: oracledb.OUT_FORMAT_ARRAY });
+      const rs = result.resultSet;
+      const firstRow = await rs.getRow();
+      const remainingRows = await rs.getRows();
+      await rs.close();
+      const expected = Array.from({ length: 300 }, (_, i) => [i + 1]);
+      assert.deepStrictEqual([firstRow, ...remainingRows], expected);
+    });
+
   }); // 55.3
 
   describe('55.4 automatically close resultSets and LOBs when the connection is closed', function() {

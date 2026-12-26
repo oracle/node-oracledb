@@ -930,6 +930,7 @@ Overview of node-oracledb functional tests
     55.3 alternating getRow() & getRows() function
       55.3.1 result set
       55.3.2 REF Cursor
+      55.3.3 getRows() returns all remaining rows after getRow()
     55.4 automatically close resultSets and LOBs when the connection is closed
       55.4.1 resultSet gets closed automatically
       55.4.2 REF Cursor gets closed automatically
